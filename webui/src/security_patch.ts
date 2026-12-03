@@ -105,8 +105,36 @@ function patchLevelColumn(table: HTMLTableElement): number {
   const index = cells.findIndex(cell =>
     isPatchLevelHeader(cell.textContent ?? ''),
   )
-  if (index < 0) throw new Error('Android Security Bulletin patch-level column was not found')
-  return index
+  if (index >= 0) return index
+
+  // The header wording is translated by Google and changes without notice.
+  // Fall back to the column's contents: only the patch-level column holds plain
+  // ISO dates, while the published-date column spells its dates out.
+  const fallback = dateOnlyColumn(table, cells.length)
+  if (fallback >= 0) return fallback
+  throw new Error('Android Security Bulletin patch-level column was not found')
+}
+
+/** Return the column whose body cells contain nothing but ISO dates. */
+function dateOnlyColumn(table: HTMLTableElement, columnCount: number): number {
+  const rows = Array.from(table.querySelectorAll('tr')).slice(1)
+  if (rows.length === 0) return -1
+
+  for (let column = columnCount - 1; column >= 0; column--) {
+    let filled = 0
+    let valid = true
+    for (const row of rows) {
+      const text = (row.children[column]?.textContent ?? '').trim()
+      if (text === '') continue
+      if (!/^[\d\s-]+$/.test(text) || !/\d{4}-\d{2}-\d{2}/.test(text)) {
+        valid = false
+        break
+      }
+      filled++
+    }
+    if (valid && filled > 0) return column
+  }
+  return -1
 }
 
 /** UTF-8 byte length of a string, computed without allocating an encoded copy. */
@@ -131,10 +159,13 @@ function utf8ByteLength(value: string): number {
 
 function isPatchLevelHeader(value: string): boolean {
   const normalized = value.replace(/[\u0000-\u0020]+/g, '').toLowerCase()
-  return normalized.includes('securitypatchlevel')
-    || normalized.includes('安全补丁级别')
-    || normalized.includes('安全補丁級別')
-    || normalized.includes('安全性修補程式等級')
+  // English: "Security patch level" and the shorter "Patch level".
+  if (normalized.includes('patchlevel')) return true
+  // Chinese: zh-CN has used 安全补丁级别 and now 安全补丁程序级别, and zh-TW uses
+  // 安全性修補程式等級, so match a patch word followed by a level word instead
+  // of one exact phrase.
+  return /(补丁|補丁|修补|修補)/.test(normalized)
+    && /(级别|級別|等级|等級)/.test(normalized)
 }
 
 /**

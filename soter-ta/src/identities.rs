@@ -184,8 +184,17 @@ fn private_directory(path: &Path) -> Result<File, String> {
         .open(path)
         .map_err(|e| e.to_string())?;
     let metadata = file.metadata().map_err(|e| e.to_string())?;
-    if metadata.uid() != unsafe { libc::geteuid() } || metadata.mode() & 0o077 != 0 {
-        return Err("SOTER directory must be owner-only".into());
+    if metadata.uid() != unsafe { libc::geteuid() } {
+        return Err("SOTER directory is not owned by the caller".into());
+    }
+    if metadata.mode() & 0o077 != 0 {
+        // A directory that already exists with looser permissions cannot hold
+        // private material, but its owner may tighten it: the check below is the
+        // same one a freshly created directory has to pass.
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?;
+        if file.metadata().map_err(|e| e.to_string())?.mode() & 0o077 != 0 {
+            return Err("SOTER directory must be owner-only".into());
+        }
     }
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } != 0 {
         return Err(std::io::Error::last_os_error().to_string());
@@ -508,6 +517,18 @@ mod tests {
         for value in ["a".repeat(31), "a".repeat(33), "z".repeat(32)] {
             assert!(!valid_cpu_id(&value));
         }
+    }
+
+    #[test]
+    fn private_directory_tightens_an_owner_readable_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("soter");
+        fs::create_dir(&dir).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        let file = private_directory(&dir).expect("the owner may tighten its own directory");
+        assert_eq!(file.metadata().unwrap().mode() & 0o777, 0o700);
+        let metadata = fs::metadata(&dir).unwrap();
+        assert_eq!(metadata.mode() & 0o077, 0);
     }
 
     #[test]

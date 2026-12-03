@@ -16,6 +16,7 @@ function declaration(file, name, globals) {
 }
 
 const utf8ByteLength = declaration('security_patch.ts', 'utf8ByteLength', {})
+const isPatchLevelHeader = declaration('security_patch.ts', 'isPatchLevelHeader', {})
 
 test('ASCII, two-byte, three-byte and astral characters count their UTF-8 bytes', () => {
   assert.equal(utf8ByteLength(''), 0)
@@ -27,6 +28,25 @@ test('ASCII, two-byte, three-byte and astral characters count their UTF-8 bytes'
   assert.equal(utf8ByteLength('🔒'), 4)
   assert.equal(utf8ByteLength('\ud800'), 3)
   assert.equal(utf8ByteLength('安全补丁级别 2026-11-05'), 6 * 3 + 1 + 10)
+})
+
+test('every published patch-level header wording is recognised', () => {
+  for (const header of [
+    'Security patch level',
+    'Patch level',
+    '安全补丁级别',
+    '安全补丁程序级别',
+    '安全性修補程式等級',
+    ' 安全补丁\n程序级别 ',
+  ]) {
+    assert.ok(isPatchLevelHeader(header), header)
+  }
+})
+
+test('other bulletin columns are not mistaken for the patch level', () => {
+  for (const header of ['Bulletin', 'Languages', 'Published date', '公告', '语言', '发布日期']) {
+    assert.ok(!isPatchLevelHeader(header), header)
+  }
 })
 
 test('the bulletin size limit measures bytes rather than code units', () => {

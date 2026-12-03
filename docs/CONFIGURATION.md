@@ -1501,7 +1501,10 @@ The embedded WebUI can change `scoop`, install a locally selected keybox,
 synchronize the four `[trust]` patch-level fields from the official Android
 Security Bulletin, restore those fields to `"auto"`, manage the validated PIF
 profile
-fingerprint path. Security-patch sync and restore also manage
+fingerprint path. Bulletin synchronization accepts the English, simplified
+Chinese and traditional Chinese column headings and falls back to the column
+that contains only ISO dates, so a translated heading does not break the
+download. Security-patch sync and restore also manage
 the two global runtime properties and the defaults snapshot described above.
 Persistent native save paths validate the complete candidate before writing and
 use atomic replacement. Successful saves enter the applicable watcher hot-reload
@@ -1591,7 +1594,11 @@ thread-local and restored after each operation; SELinux stays enforcing.
 
 All new SOTER data is root-owned under
 /data/misc/keystore/omk/data/soter/ with directory mode 0700 and file mode
-0600. identities.json stores public identity metadata and app policy. Each
+0600. The statistics writer never creates this directory, because a directory
+made with the default umask would fail the owner-only check. An existing
+directory that its owner left group- or world-accessible is tightened back to
+0700 the next time it is used; a directory owned by another UID is still
+refused. identities.json stores public identity metadata and app policy. Each
 opaque identity ID names a private JSON ledger. Adding an identity is explicit;
 opening the dialog creates no files. No remote relay, imported factory private
 keys or application-preference clearing is part of this feature.

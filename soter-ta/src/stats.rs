@@ -179,7 +179,17 @@ fn write(path: &Path, stats: &Stats) -> std::io::Result<()> {
     let Some(parent) = path.parent() else {
         return Err(std::io::Error::other("SOTER statistics path has no parent"));
     };
-    fs::create_dir_all(parent)?;
+    // The identity subsystem owns this directory and its owner-only mode. Never
+    // create it here: a directory this process made with the default umask would
+    // make every later identity write fail its owner-only check.
+    match fs::symlink_metadata(parent) {
+        Ok(metadata) if metadata.is_dir() => {}
+        Ok(_) => {
+            return Err(std::io::Error::other("SOTER statistics parent is not a directory"));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    }
     let temporary = path.with_extension(format!("{}.tmp", std::process::id()));
     let _ = fs::remove_file(&temporary);
     let result = (|| -> std::io::Result<()> {
@@ -209,6 +219,8 @@ fn decode(raw: &[u8]) -> Option<Stats> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
     use super::*;
 
     #[test]
@@ -235,6 +247,28 @@ mod tests {
         assert_eq!(decode(br#"{"hal":1,"service":2}"#), None);
         assert_eq!(decode(b""), None);
         assert_eq!(decode(b"not json"), None);
+    }
+
+    #[test]
+    fn write_never_creates_the_identity_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("soter").join("stats.json");
+        write(&path, &Stats::default()).expect("a missing directory is simply skipped");
+        assert!(!root.path().join("soter").exists());
+    }
+
+    #[test]
+    fn write_and_read_round_trip_inside_an_existing_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("soter");
+        fs::create_dir(&dir).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+        let path = dir.join("stats.json");
+        let stats =
+            Stats { hal: 2, service: 3, refused: 1, updated_at: 9, apps: [(10221, 2)].into() };
+        write(&path, &stats).expect("statistics should publish");
+        assert_eq!(read(&path), Some(stats));
+        assert_eq!(fs::metadata(&path).unwrap().mode() & 0o077, 0);
     }
 
     #[test]
