@@ -195,6 +195,7 @@
     <string name="app_targets_unselected">未選擇套件名稱</string>
     <string name="app_targets_auto_saved">自動新增設定已儲存</string>
     <string name="app_targets_auto_error">無法讀取或儲存自動新增設定，請確認模組已更新。</string>
+<string name="app_soter_calls">SOTER 呼叫 %d 次</string>
     <string name="tools_clear_gms_cache">清除GMS快取</string>
     <string name="tools_clear_gms_cache_desc">清理所有使用者的 Google Play 商店和GMS內部快取，保留應用程式資料，再結束GMS unstable及商店程序。</string>
     <string name="gms_cache_confirm_title">確認清除 GMS 快取</string>

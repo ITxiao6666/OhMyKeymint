@@ -601,6 +601,23 @@ fn handle_webui_diagnostics_command() -> Option<Result<String, String>> {
     }
 }
 
+fn handle_webui_soter_command() -> Option<Result<String, String>> {
+    let mut args = std::env::args();
+    let _program = args.next();
+    match args.next()?.as_str() {
+        "--webui-get-soter-stats" => {
+            if args.next().is_some() {
+                return Some(Err("--webui-get-soter-stats does not accept arguments".to_string()));
+            }
+            Some(
+                serde_json::to_string(&soter_ta::stats::load())
+                    .map_err(|error| format!("cannot encode SOTER statistics: {error}")),
+            )
+        }
+        _ => None,
+    }
+}
+
 fn handle_webui_app_patch_command(
     mut args: impl Iterator<Item = String>,
 ) -> Option<Result<String, String>> {
@@ -954,6 +971,7 @@ fn main() {
         return;
     }
     if let Some(result) = handle_webui_diagnostics_command()
+        .or_else(handle_webui_soter_command)
         .or_else(|| handle_webui_app_patch_command(std::env::args().skip(1)))
         .or_else(|| handle_local_rkp_command(std::env::args().skip(1)))
         .or_else(|| handle_webui_maintenance_command(std::env::args().skip(1)))

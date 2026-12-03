@@ -22,6 +22,7 @@ use crate::android::hardware::security::keymint::{
     KeyParameterValue::KeyParameterValue, KeyPurpose::KeyPurpose, SecurityLevel::SecurityLevel,
     Tag::Tag,
 };
+use crate::android::security::keystore::KeyAttestationApplicationId::KeyAttestationApplicationId;
 use crate::android::security::metrics::OperationType::OperationType;
 use crate::android::system::keystore2::{
     AuthenticatorSpec::AuthenticatorSpec, CreateOperationResponse::CreateOperationResponse,
@@ -67,7 +68,7 @@ use crate::top::qwq2333::ohmykeymint::{
 };
 use crate::watchdog as wd;
 use anyhow::{Context, Result};
-use log::error;
+use log::{error, warn};
 use std::cell::RefCell;
 use std::convert::TryInto;
 use std::ops::Deref;
@@ -91,6 +92,17 @@ pub struct KeystoreSecurityLevel {
     hw_info: KeyMintHardwareInfo,
     operation_db: OperationDb,
     id_rotation_state: IdRotationState,
+}
+
+/// Caller identity for a key creation request.
+///
+/// `attestation_application_id` is the caller's AAID as resolved by the injector inside
+/// keystore2. This process may not be able to reach the AAID provider service itself, so a
+/// request that carries one skips the local provider lookup. `None` is the AOSP interface,
+/// which keeps the local lookup.
+struct KeyCreationContext<'a> {
+    ctx: Option<&'a CallerInfo>,
+    attestation_application_id: Option<&'a KeyAttestationApplicationId>,
 }
 
 struct AospSecurityLevelWrapper {
@@ -568,6 +580,7 @@ impl KeystoreSecurityLevel {
         uid: AppUid,
         params: &[KeyParameter],
         key: &KeyDescriptor,
+        attestation_application_id: Option<&KeyAttestationApplicationId>,
     ) -> Result<Vec<KeyParameter>> {
         let mut result = params.to_vec();
 
@@ -608,8 +621,18 @@ impl KeystoreSecurityLevel {
         if params.iter().any(|kp| kp.tag == Tag::ATTESTATION_CHALLENGE) {
             let _wp =
                 self.watch(" KeystoreSecurityLevel::add_required_parameters: calling get_aaid");
-            let aaid = plat_utils::get_aaid(uid.0 as u32)
-                .context(ks_err!("Attestation ID retrieval error."))?;
+            let aaid = match plat_utils::get_aaid(uid.0 as u32, attestation_application_id) {
+                Ok(aaid) => aaid,
+                Err(error) => {
+                    // The application id is a caller-side lookup failure, not a KeyMint
+                    // failure: report the retryable Keystore code and keep the cause for the
+                    // log instead of leaking it as a generic system error.
+                    warn!("event=aaid_failed uid={} reason={error:#}", uid.0);
+                    return Err(anyhow::Error::new(error::Error::Rc(
+                        ResponseCode::GET_ATTESTATION_APPLICATION_ID_FAILED,
+                    )));
+                }
+            };
             result.push(KeyParameter {
                 tag: Tag::ATTESTATION_APPLICATION_ID,
                 value: KeyParameterValue::Blob(aaid),
@@ -797,13 +820,14 @@ impl KeystoreSecurityLevel {
 
     fn generate_key(
         &self,
-        ctx: Option<&CallerInfo>,
+        caller: KeyCreationContext<'_>,
         key: &KeyDescriptor,
         attest_key_descriptor: Option<&KeyDescriptor>,
         params: &[KeyParameter],
         flags: i32,
         _entropy: &[u8],
     ) -> Result<KeyMetadata> {
+        let ctx = caller.ctx;
         if key.domain != Domain::BLOB && key.alias.is_none() {
             return Err(error::Error::Km(ErrorCode::INVALID_ARGUMENT))
                 .context(ks_err!("Alias must be specified"));
@@ -840,7 +864,13 @@ impl KeystoreSecurityLevel {
                 .context(ks_err!("Trying to get an attestation key"))?,
         };
         let params = self
-            .add_required_parameters(ctx, caller_uid, params, &key)
+            .add_required_parameters(
+                ctx,
+                caller_uid,
+                params,
+                &key,
+                caller.attestation_application_id,
+            )
             .context(ks_err!("Trying to get aaid."))?;
 
         let keymint = self.keymint_for_caller(ctx)?;
@@ -907,13 +937,14 @@ impl KeystoreSecurityLevel {
 
     fn import_key(
         &self,
-        ctx: Option<&CallerInfo>,
+        caller: KeyCreationContext<'_>,
         key: &KeyDescriptor,
         _attestation_key: Option<&KeyDescriptor>,
         params: &[KeyParameter],
         flags: i32,
         key_data: &[u8],
     ) -> Result<KeyMetadata> {
+        let ctx = caller.ctx;
         if key.domain != Domain::BLOB && key.alias.is_none() {
             return Err(error::Error::Km(ErrorCode::INVALID_ARGUMENT))
                 .context(ks_err!("Alias must be specified"));
@@ -936,7 +967,13 @@ impl KeystoreSecurityLevel {
             .context(ks_err!("In import_key."))?;
 
         let params = self
-            .add_required_parameters(ctx, caller_uid, params, &key)
+            .add_required_parameters(
+                ctx,
+                caller_uid,
+                params,
+                &key,
+                caller.attestation_application_id,
+            )
             .context(ks_err!("Trying to get aaid."))?;
 
         let format = params
@@ -1310,7 +1347,7 @@ impl IKeystoreSecurityLevel for AospSecurityLevelWrapper {
         let _wp = self.watch_millis("IKeystoreSecurityLevel::generateKey", 5000);
         security_level_manager::notify_operation_performed(self.security_level);
         let (latency, result) = crate::timed_call!(self.generate_key(
-            None,
+            KeyCreationContext { ctx: None, attestation_application_id: None },
             key,
             attestation_key,
             params,
@@ -1345,7 +1382,7 @@ impl IKeystoreSecurityLevel for AospSecurityLevelWrapper {
         let _wp = self.watch("IKeystoreSecurityLevel::importKey");
         security_level_manager::notify_operation_performed(self.security_level);
         let (latency, result) = crate::timed_call!(self.import_key(
-            None,
+            KeyCreationContext { ctx: None, attestation_application_id: None },
             key,
             attestation_key,
             params,
@@ -1452,12 +1489,13 @@ impl IOhMySecurityLevel for OmkSecurityLevelWrapper {
         params: &[KeyParameter],
         flags: i32,
         entropy: &[u8],
+        attestation_application_id: Option<&KeyAttestationApplicationId>,
     ) -> Result<KeyMetadata, Status> {
         let ctx = Some(require_omk_ctx(ctx, "IOhMySecurityLevel::generateKey")?);
         let _wp = self.watch_millis("IOhMySecurityLevel::generateKey", 5000);
         security_level_manager::notify_operation_performed(self.security_level);
         let (latency, result) = crate::timed_call!(self.generate_key(
-            ctx,
+            KeyCreationContext { ctx, attestation_application_id },
             key,
             attestation_key,
             params,
@@ -1490,12 +1528,19 @@ impl IOhMySecurityLevel for OmkSecurityLevelWrapper {
         params: &[KeyParameter],
         flags: i32,
         key_data: &[u8],
+        attestation_application_id: Option<&KeyAttestationApplicationId>,
     ) -> Result<KeyMetadata, Status> {
         let ctx = Some(require_omk_ctx(ctx, "IOhMySecurityLevel::importKey")?);
         let _wp = self.watch("IOhMySecurityLevel::importKey");
         security_level_manager::notify_operation_performed(self.security_level);
-        let (latency, result) =
-            crate::timed_call!(self.import_key(ctx, key, attestation_key, params, flags, key_data));
+        let (latency, result) = crate::timed_call!(self.import_key(
+            KeyCreationContext { ctx, attestation_application_id },
+            key,
+            attestation_key,
+            params,
+            flags,
+            key_data
+        ));
         log_key_creation_event_stats(
             caller_uid(ctx).0 as i32,
             self.security_level,

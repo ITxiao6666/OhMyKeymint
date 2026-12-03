@@ -1,6 +1,7 @@
 package top.qwq2333.ohmykeymint;
 
 import android.hardware.security.keymint.KeyParameter;
+import android.security.keystore.KeyAttestationApplicationId;
 import android.system.keystore2.AuthenticatorSpec;
 import android.system.keystore2.CreateOperationResponse;
 import android.system.keystore2.EphemeralStorageKeyResponse;
@@ -18,10 +19,12 @@ interface IOhMySecurityLevel {
                   in KeyParameter[] operationParameters, in boolean forced);
 
     KeyMetadata generateKey(in @nullable CallerInfo ctx, in KeyDescriptor key, in @nullable KeyDescriptor attestationKey,
-                            in KeyParameter[] params, in int flags, in byte[] entropy);
+                            in KeyParameter[] params, in int flags, in byte[] entropy,
+                            in @nullable KeyAttestationApplicationId attestationApplicationId);
 
     KeyMetadata importKey(in @nullable CallerInfo ctx, in KeyDescriptor key, in @nullable KeyDescriptor attestationKey,
-                          in KeyParameter[] params, in int flags, in byte[] keyData);
+                          in KeyParameter[] params, in int flags, in byte[] keyData,
+                          in @nullable KeyAttestationApplicationId attestationApplicationId);
 
     KeyMetadata importWrappedKey(in @nullable CallerInfo ctx, in KeyDescriptor key, in KeyDescriptor wrappingKey,
                                  in @nullable byte[] maskingKey, in KeyParameter[] params,

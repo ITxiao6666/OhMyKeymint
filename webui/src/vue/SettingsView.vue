@@ -141,7 +141,7 @@ async function setStrongboxFeatureMask(enabled: boolean): Promise<void> {
     void showSnackbar({
       message: translate(
         'settings_strongbox_mask_saved',
-        'Applied. The system feature list updates after a soft reboot.',
+        'Applied. Reboot the device to apply the StrongBox feature mask.',
       ),
       actionLabel: translate('settings_strongbox_mask_reboot_action', 'Reboot device'),
       duration: 'long',
@@ -160,7 +160,7 @@ async function setStrongboxFeatureMask(enabled: boolean): Promise<void> {
 
 async function rebootDevice(): Promise<void> {
   try {
-    await props.cli.softReboot()
+    await props.cli.reboot()
   } catch (error) {
     void showSnackbar({
       message: error instanceof Error ? error.message : String(error),

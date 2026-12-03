@@ -547,6 +547,19 @@ Confirm the app's package, routing log, and keybox log from the same test. OMK
 cannot restore factory hardware provisioning if the device's real TEE is
 actually damaged.
 
+### Why does creating an attested key fail with `GET_ATTESTATION_APPLICATION_ID_FAILED`?
+
+That code means OMK could not build the attestation application ID for the
+calling app. The ID names the caller's packages, versions, and signing
+certificate digests, so an attested key cannot be issued without it.
+
+The injector resolves the ID inside keystore2 and passes it to KeyMint with the
+key creation request, so the lookup uses keystore2's privileges instead of
+KeyMint's. The error is retryable: an app that retries later succeeds once
+package information is available again. Persistent failures affect only key
+creation that requests an attestation challenge, and the injector log records
+the failing caller UID.
+
 ### Why does an app work outside `scoop` but fail inside it?
 
 The app may be trying to use a System key that OMK does not have, or it may

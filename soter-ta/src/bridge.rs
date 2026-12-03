@@ -378,11 +378,14 @@ pub fn serve(mut auth: UnixStream, mut calls: UnixStream) -> io::Result<()> {
                 CallFrame::Hal(call) => {
                     let uid = call.uid;
                     let tx = call.tx;
+                    let mut refused = false;
                     let outcome =
                         identities::answer(uid, tx, call.request).unwrap_or_else(|error| {
+                            refused = true;
                             log::warn!("Local SOTER uid={uid} tx={tx} refused: {error}");
                             Outcome::Code(UNAVAILABLE)
                         });
+                    crate::stats::record_hal(uid, refused);
                     let code = match &outcome {
                         Outcome::Code(code)
                         | Outcome::Buffer { code, .. }
@@ -396,14 +399,17 @@ pub fn serve(mut auth: UnixStream, mut calls: UnixStream) -> io::Result<()> {
                     ReplyFrame::Hal(outcome)
                 }
                 CallFrame::Service { uid, tx, request } => {
+                    let mut refused = false;
                     let reply = identities::answer_service(uid, tx, &request).unwrap_or_else(
                         |error| {
+                            refused = true;
                             log::warn!(
                                 "Local SOTER service uid={uid} tx={tx} refused: {error}"
                             );
                             None
                         },
                     );
+                    crate::stats::record_service(uid, refused);
                     log::info!(
                         "event=soter path=local stage=service uid={uid} tx={tx} reply={} elapsed_ms={}",
                         reply.as_ref().map_or(0, Vec::len),

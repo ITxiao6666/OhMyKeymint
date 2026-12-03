@@ -1075,8 +1075,19 @@ impl<T: AesGcmKey> AesGcm for T {
 pub(crate) fn get_interface_once<T: FromIBinder + ?Sized>(
     name: &str,
 ) -> Result<Strong<T>, StatusCode> {
-    let binder =
-        hub::default()?.try_get_service(name).ok().flatten().ok_or(StatusCode::NameNotFound)?;
+    let binder = match hub::default()?.try_get_service(name) {
+        Ok(Some(binder)) => binder,
+        Ok(None) => {
+            debug!("event=service_lookup service={name} result=not_registered");
+            return Err(StatusCode::NameNotFound);
+        }
+        Err(code) => {
+            // Keep the transport cause distinguishable from "not registered": a refused or
+            // otherwise failed lookup must not read as a missing service.
+            warn!("event=service_lookup_failed service={name} code={code:?}");
+            return Err(code);
+        }
+    };
     FromIBinder::try_from(binder)
 }
 

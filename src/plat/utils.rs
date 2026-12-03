@@ -134,28 +134,48 @@ pub fn get_keystore_service() -> anyhow::Result<rsbinder::Strong<dyn IKeystoreSe
     Ok(service)
 }
 
-pub fn get_aaid(uid: u32) -> anyhow::Result<Vec<u8>> {
-    debug!("event=aaid_resolve uid={uid}");
-    let application_id = if (uid == 0) || (uid == 1000) {
+/// Resolve and DER-encode the attestation application id for `uid`.
+///
+/// `provided` is the caller's application id resolved by the injector inside
+/// keystore2. This process runs outside keystore2, so the AAID provider service
+/// is not necessarily reachable from here; the injector resolves it where the
+/// provider lives and hands it over with the request. AOSP keeps this code in
+/// keystore2 itself, which is why stock builds never take the provider path from
+/// a KeyMint process.
+pub fn get_aaid(
+    uid: u32,
+    provided: Option<&KeyAttestationApplicationId>,
+) -> anyhow::Result<Vec<u8>> {
+    if (uid == 0) || (uid == 1000) {
+        debug!("event=aaid_resolve uid={uid} source=android_system");
         let info = KeyAttestationPackageInfo {
             packageName: "AndroidSystem".to_string(),
             versionCode: 1,
             ..Default::default()
         };
-        KeyAttestationApplicationId { packageInfos: vec![info] }
-    } else {
-        get_application_id_from_provider(uid)?
-    };
+        return encode_application_id(&KeyAttestationApplicationId { packageInfos: vec![info] });
+    }
 
-    // The generated Binder Debug implementation includes every signing
-    // certificate byte. Log only counts, never that application-id payload.
+    if let Some(application_id) = provided {
+        // The generated Binder Debug implementation includes every signing
+        // certificate byte. Log only counts, never that application-id payload.
+        debug!(
+            "event=aaid_resolve uid={uid} source=injector package_count={} signature_count={}",
+            application_id.packageInfos.len(),
+            application_id.packageInfos.first().map_or(0, |package| package.signatures.len()),
+        );
+        return encode_application_id(application_id);
+    }
+
+    debug!("event=aaid_resolve uid={uid} source=provider");
+    let application_id = get_application_id_from_provider(uid)?;
     debug!(
         "event=aaid_resolved uid={uid} package_count={} signature_count={}",
         application_id.packageInfos.len(),
         application_id.packageInfos.first().map_or(0, |package| package.signatures.len()),
     );
 
-    encode_application_id(application_id)
+    encode_application_id(&application_id)
 }
 
 fn get_application_id_from_provider(uid: u32) -> anyhow::Result<KeyAttestationApplicationId> {
@@ -233,10 +253,10 @@ fn is_get_attestation_application_id_failed(error: &anyhow::Error) -> bool {
 }
 
 fn encode_application_id(
-    application_id: KeyAttestationApplicationId,
+    application_id: &KeyAttestationApplicationId,
 ) -> Result<Vec<u8>, anyhow::Error> {
     let sha256 = BoringSha256 {};
-    let package_infos = application_id.packageInfos;
+    let package_infos = &application_id.packageInfos;
     let first_package = package_infos
         .first()
         .ok_or_else(|| anyhow::anyhow!("AttestationApplicationId has no package info"))?;
@@ -244,7 +264,7 @@ fn encode_application_id(
     let mut estimated_encoded_size = AAID_GENERAL_OVERHEAD;
 
     let mut package_info_records = Vec::new();
-    for pkg in &package_infos {
+    for pkg in package_infos {
         let package_name = pkg.packageName.as_bytes();
         let package_info = super::aaid::PackageInfoRecord {
             package_name: der::asn1::OctetString::new(package_name)?,
@@ -363,7 +383,7 @@ mod tests {
             ],
         };
 
-        let der = encode_application_id(app_id).expect("AAID should encode");
+        let der = encode_application_id(&app_id).expect("AAID should encode");
         let parsed =
             DerAttestationApplicationId::from_der(&der).expect("encoded AAID should parse");
 
@@ -388,7 +408,7 @@ mod tests {
         }
 
         let der =
-            encode_application_id(KeyAttestationApplicationId { packageInfos: package_infos })
+            encode_application_id(&KeyAttestationApplicationId { packageInfos: package_infos })
                 .expect("AAID should encode");
         let parsed =
             DerAttestationApplicationId::from_der(&der).expect("encoded AAID should parse");
@@ -405,7 +425,7 @@ mod tests {
         let app_id =
             KeyAttestationApplicationId { packageInfos: vec![package("a", 1, signatures)] };
 
-        let der = encode_application_id(app_id).expect("AAID should encode");
+        let der = encode_application_id(&app_id).expect("AAID should encode");
         let parsed =
             DerAttestationApplicationId::from_der(&der).expect("encoded AAID should parse");
 
@@ -420,7 +440,7 @@ mod tests {
             packageInfos: vec![package("negative.version", -1, vec![])],
         };
 
-        let der = encode_application_id(app_id).expect("AAID should encode");
+        let der = encode_application_id(&app_id).expect("AAID should encode");
         let parsed =
             DerAttestationApplicationId::from_der(&der).expect("encoded AAID should parse");
 

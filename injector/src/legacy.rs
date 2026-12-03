@@ -1,4 +1,7 @@
 use crate::android::security::keystore::IKeyAttestationApplicationIdProvider::transactions;
+use crate::android::security::keystore::KeyAttestationApplicationId::KeyAttestationApplicationId;
+use crate::android::security::keystore::KeyAttestationPackageInfo::KeyAttestationPackageInfo;
+use crate::android::security::keystore::Signature::Signature;
 use anyhow::{bail, Context, Result};
 use rsbinder::{hub, Parcel, SIBinder, Status};
 use std::sync::Mutex;
@@ -28,11 +31,11 @@ pub fn clear_provider_cache() {
     *PROVIDER.lock().expect("legacy provider cache poisoned") = None;
 }
 
-pub fn resolve_package_names_for_uid(uid: u32) -> Result<Vec<String>> {
+pub fn resolve_application_id_for_uid(uid: u32) -> Result<KeyAttestationApplicationId> {
     let mut retried = false;
     loop {
-        match resolve_package_names_for_uid_once(uid) {
-            Ok(package_names) => return Ok(package_names),
+        match resolve_application_id_for_uid_once(uid) {
+            Ok(application_id) => return Ok(application_id),
             Err(error) if !retried && crate::ipc::is_dead_object_error(&error) => {
                 log::warn!("legacy provider hit DeadObject; clearing cache and retrying once");
                 clear_provider_cache();
@@ -43,7 +46,7 @@ pub fn resolve_package_names_for_uid(uid: u32) -> Result<Vec<String>> {
     }
 }
 
-fn resolve_package_names_for_uid_once(uid: u32) -> Result<Vec<String>> {
+fn resolve_application_id_for_uid_once(uid: u32) -> Result<KeyAttestationApplicationId> {
     let binder = get_provider_binder()?;
     let proxy = binder
         .as_proxy()
@@ -70,7 +73,7 @@ fn resolve_package_names_for_uid_once(uid: u32) -> Result<Vec<String>> {
         return Err(anyhow::Error::new(status));
     }
 
-    read_package_names(&mut reply)
+    read_application_id(&mut reply)
 }
 
 fn get_provider_binder() -> Result<SIBinder> {
@@ -89,27 +92,29 @@ fn get_provider_binder() -> Result<SIBinder> {
     Ok(provider)
 }
 
-fn read_package_names(parcel: &mut Parcel) -> Result<Vec<String>> {
+fn read_application_id(parcel: &mut Parcel) -> Result<KeyAttestationApplicationId> {
     read_non_null_parcelable_flag(parcel, "application id")?;
-    let package_names =
-        read_typed_array(parcel, read_package_name)?.into_iter().flatten().collect();
-    Ok(package_names)
+    Ok(KeyAttestationApplicationId { packageInfos: read_typed_array(parcel, read_package_info)? })
 }
 
-fn read_package_name(parcel: &mut Parcel) -> Result<Option<String>> {
+fn read_package_info(parcel: &mut Parcel) -> Result<KeyAttestationPackageInfo> {
     let package_name = parcel
         .read::<Option<String>>()
         .context("failed to decode legacy package name")?
         .unwrap_or_default();
-    let _version_code = parcel.read::<i64>().context("failed to decode legacy package version")?;
-    let _signatures = read_typed_array(parcel, read_signature)?;
+    let version_code = parcel.read::<i64>().context("failed to decode legacy package version")?;
+    let signatures = read_typed_array(parcel, read_signature)?;
 
-    Ok((!package_name.is_empty()).then_some(package_name))
+    Ok(KeyAttestationPackageInfo {
+        packageName: package_name,
+        versionCode: version_code,
+        signatures,
+    })
 }
 
-fn read_signature(parcel: &mut Parcel) -> Result<()> {
-    let _data = parcel.read::<Vec<u8>>().context("failed to decode legacy signature data")?;
-    Ok(())
+fn read_signature(parcel: &mut Parcel) -> Result<Signature> {
+    let data = parcel.read::<Vec<u8>>().context("failed to decode legacy signature data")?;
+    Ok(Signature { data })
 }
 
 fn read_typed_array<T>(

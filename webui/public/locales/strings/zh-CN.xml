@@ -263,6 +263,7 @@
     <string name="app_targets_unselected">未选择包名</string>
     <string name="app_targets_auto_saved">自动添加设置已保存</string>
     <string name="app_targets_auto_error">无法读取或保存自动添加设置，请确认模块已更新。</string>
+<string name="app_soter_calls">SOTER 调用 %d 次</string>
     <string name="tools_clear_gms_cache">清除GMS缓存</string>
     <string name="tools_clear_gms_cache_desc">清理所有用户的谷歌商店和GMS内部缓存，保留应用数据，然后结束GMS unstable及商店进程。</string>
     <string name="gms_cache_confirm_title">确认清除GMS缓存</string>

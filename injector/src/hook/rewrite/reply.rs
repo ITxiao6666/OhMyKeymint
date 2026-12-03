@@ -1,5 +1,6 @@
 use super::*;
 use crate::android::hardware::security::keymint::{KeyParameter::KeyParameter, Tag::Tag};
+use crate::android::security::keystore::KeyAttestationApplicationId::KeyAttestationApplicationId;
 use crate::android::system::keystore2::KeyMetadata::KeyMetadata;
 
 pub(super) use dispatch::can_execute_one_way;
@@ -480,6 +481,7 @@ pub(super) fn build_omk_security_level_reply(
             flags,
             entropy,
         } => {
+            let attestation_application_id = caller_attestation_application_id(caller, params);
             match generate_key_with_delay(
                 params,
                 config::get().main.attestation_generation_delay_ms,
@@ -492,6 +494,7 @@ pub(super) fn build_omk_security_level_reply(
                         params,
                         *flags,
                         entropy,
+                        attestation_application_id.as_ref(),
                     )
                 },
             ) {
@@ -500,6 +503,7 @@ pub(super) fn build_omk_security_level_reply(
             }
         }
         ParsedSecurityLevelRequest::ImportKey { key, attestation_key, params, flags, key_data } => {
+            let attestation_application_id = caller_attestation_application_id(caller, params);
             match omk_level.r#importKey(
                 Some(caller),
                 key,
@@ -507,6 +511,7 @@ pub(super) fn build_omk_security_level_reply(
                 params,
                 *flags,
                 key_data,
+                attestation_application_id.as_ref(),
             ) {
                 Ok(metadata) => Ok(Some(parcel::build_plain_reply(&metadata)?)),
                 Err(error) => omk_status_reply_for_method("importKey", &pending.caller, &error),
@@ -548,6 +553,23 @@ pub(super) fn build_omk_security_level_reply(
             }
         }
     }
+}
+
+/// Resolve the caller's attestation application id for an attested key creation.
+///
+/// The lookup runs here, inside keystore2, because the AAID provider service is
+/// reachable from this process but not necessarily from the KeyMint process that
+/// performs the attestation. Only requests that actually carry an attestation
+/// challenge pay for the resolution.
+fn caller_attestation_application_id(
+    caller: &CallerInfo,
+    params: &[KeyParameter],
+) -> Option<KeyAttestationApplicationId> {
+    if !params.iter().any(|param| param.tag == Tag::ATTESTATION_CHALLENGE) {
+        return None;
+    }
+    let uid = u32::try_from(caller.uid).ok()?;
+    ipc::resolve_attestation_application_id(uid)
 }
 
 fn generate_key_with_delay(

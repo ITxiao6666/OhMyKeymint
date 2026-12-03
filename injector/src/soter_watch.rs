@@ -65,6 +65,10 @@ pub fn run() -> Result<()> {
         log::info!(target: "omk_soter_local", "event=soter path=native_local stage=watch state=already_running");
         return Ok(());
     }
+    // Refresh the published call counters so the WebUI shows them even before
+    // this boot's first SOTER call. The totals loaded from the previous broker
+    // are kept, so the counter stays monotonic.
+    soter_ta::stats::publish();
     let mut injected = BTreeSet::new();
     let mut last_state = None;
     log::info!(target: "omk_soter_local", "event=soter path=native_local stage=watch state=started");

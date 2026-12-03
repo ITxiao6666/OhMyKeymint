@@ -263,6 +263,7 @@
     <string name="app_targets_unselected">Unselected package names</string>
     <string name="app_targets_auto_saved">Automatic selection setting saved</string>
     <string name="app_targets_auto_error">Unable to update automatic selection. Check that the module is up to date.</string>
+<string name="app_soter_calls">SOTER calls: %d</string>
     <string name="tools_clear_gms_cache">Clear GMS cache</string>
     <string name="tools_clear_gms_cache_desc">Clear Play services and Play Store internal caches for all users, keep app data, then stop GMS unstable and Play Store.</string>
     <string name="gms_cache_confirm_title">Confirm GMS cache cleanup</string>

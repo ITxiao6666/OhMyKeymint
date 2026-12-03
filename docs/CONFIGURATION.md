@@ -1037,7 +1037,7 @@ empty value is valid. Its absence does not invalidate an available IMEI.
 | Fields | Required action |
 | --- | --- |
 | `[main].log_level` | Restart keymint. |
-| `[main].mask_strongbox_feature` | Restart keymint from the WebUI toggle for the OMK StrongBox level, and soft reboot the userspace before the hidden feature disappears from the system feature list. |
+| `[main].mask_strongbox_feature` | Restart keymint from the WebUI toggle for the OMK StrongBox level, and reboot the device before the hidden feature disappears from the system feature list. |
 | `[main].force_skip_system_biometric_hat_verification` | Applies to new checks after a valid save. |
 | `[main].ta_operation_delay_ms`, `ta_generation_delay_ms`, `ta_control_delay_ms` | Apply to new TA calls after a valid save; invalid ranges retain the previous configuration. |
 | All `[crypto]` fields | Restart keymint; changing values can make keys unusable. |
@@ -1054,7 +1054,7 @@ The Tools page can hide `android.hardware.strongbox_keystore` from the feature m
 published by Android. This requires Zygisk Next to be installed and enabled. The
 OMK Zygisk payload removes the entry from `SystemConfig.getAvailableFeatures`,
 the map `system_server` builds while it boots, so the system feature list only
-changes after the userspace restarts; the WebUI offers a soft reboot for that.
+changes after the device reboots; the WebUI offers to reboot the device for that.
 
 OMK also withholds its StrongBox security level while the setting is enabled.
 Saving the toggle restarts keymint through the module daemon, so the OMK side
@@ -1064,7 +1064,7 @@ and already-running apps must be restarted.
 The vendor StrongBox HAL remains active. Apps outside OMK's scoop can still reach
 the system Keystore service if they request StrongBox directly. OMK-managed
 StrongBox keys cannot be used while the mask is enabled. Disable the setting and
-soft reboot the userspace to restore the hidden system feature.
+reboot the device to restore the hidden system feature.
 
 ## `injector.toml`
 
@@ -1595,6 +1595,12 @@ All new SOTER data is root-owned under
 opaque identity ID names a private JSON ledger. Adding an identity is explicit;
 opening the dialog creates no files. No remote relay, imported factory private
 keys or application-preference clearing is part of this feature.
+
+The Apps page shows each caller's SOTER call count on its own app row. The
+published snapshot keeps the per-UID table beside the totals and is cumulative
+across keymint restarts in `soter/stats.json` next to the identity ledgers.
+Requests that stay on the stock SOTER path, because their app has no assigned
+identity, are not counted.
 
 The package picker's menu offers bulk identity assignment. It snapshots all
 checked installed package/user entries, including system apps, independently

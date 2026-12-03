@@ -26,7 +26,7 @@ import {
   Update,
 } from 'miuix-vue/icons'
 import type { AppEntry, AppList } from '../app_list/app_list'
-import type { Cli } from '../cli'
+import type { Cli, SoterCallStats } from '../cli'
 import { i18n } from '../i18n'
 import { isDev } from '../utils/dev'
 import SoterIdentityDialog from './SoterIdentityDialog.vue'
@@ -167,6 +167,15 @@ const autoAddEnabled = ref(false)
 const autoAddLoading = ref(false)
 const autoAddLoaded = ref(false)
 const autoAddBusy = ref(false)
+const soterStats = ref<SoterCallStats | null>(null)
+const soterStatsLoading = ref(false)
+
+function soterCallsFor(entry: AppEntry): number {
+  const stats = soterStats.value
+  if (stats === null || entry.uid === null) return 0
+  return stats.apps[String(entry.uid)] ?? 0
+}
+
 const identityOpen = ref(false)
 const identityTarget = ref('')
 const identityLabel = ref('')
@@ -238,8 +247,13 @@ watch([menuOpen, sortOpen, profileMenuOpen, selectedApp, identityOpen], ([menu, 
 })
 
 watch(() => props.active, active => {
-  if (active && !autoAddLoaded.value && !autoAddLoading.value) void loadAutoAdd()
+  if (!active) return
+  if (!autoAddLoaded.value && !autoAddLoading.value) void loadAutoAdd()
+  void loadSoterStats()
 }, { immediate: true })
+watch(() => props.refreshing, refreshing => {
+  if (!refreshing) void loadSoterStats()
+})
 let renderFrame = 0
 let renderTimer = 0
 let renderGeneration = 0
@@ -282,6 +296,20 @@ watch(searchQuery, query => {
   window.clearTimeout(searchTimer)
   searchTimer = window.setTimeout(() => { appliedSearchQuery.value = query }, 120)
 })
+
+async function loadSoterStats(): Promise<void> {
+  if (soterStatsLoading.value) return
+  soterStatsLoading.value = true
+  try {
+    soterStats.value = await props.cli.getSoterStats()
+  } catch {
+    // The counter is diagnostic only, so a failed read must not disturb the app
+    // list; the row falls back to an unavailable label.
+    soterStats.value = null
+  } finally {
+    soterStatsLoading.value = false
+  }
+}
 
 async function loadAutoAdd(): Promise<void> {
   autoAddLoading.value = true
@@ -484,11 +512,6 @@ defineExpose({ dismissOverlay, hasOverlay })
                 <span>{{ translate('app_show_system_apps', 'Show system apps') }}</span>
                 <span v-if="showSystemApps" class="applications-menu__check">✓</span>
               </button>
-              <button class="applications-menu__item" type="button" role="menuitemcheckbox" :aria-checked="autoAddEnabled" :disabled="loading || saving || autoAddLoading || autoAddBusy" @click="setAutoAdd(!autoAddEnabled)">
-                <MiuixIcon :icon="Update" :size="20" />
-                <span>{{ translate('app_targets_auto_title', 'Automatically add new apps') }}</span>
-                <span class="applications-menu__check" :class="{ 'applications-menu__check--off': !autoAddEnabled }">{{ autoAddLoading ? '…' : autoAddEnabled ? '✓' : '○' }}</span>
-              </button>
               <div class="applications-menu__divider" />
               <button class="applications-menu__item" type="button" role="menuitem" :disabled="loading || saving" @click="selectRecommended">
                 <MiuixIcon :icon="SelectAll" :size="20" />
@@ -534,6 +557,22 @@ defineExpose({ dismissOverlay, hasOverlay })
             <span class="applications-pull__label">{{ pullLabel }}</span>
           </div>
         </div>
+        <MiuixCard class="applications-auto-add" press-feedback="none">
+          <MiuixSwitchPreference
+            :model-value="autoAddEnabled"
+            :disabled="loading || saving || autoAddLoading || autoAddBusy"
+            :title="translate('app_targets_auto_title', 'Automatically add new apps')"
+            :summary="translate(
+              'app_targets_auto_desc',
+              'Automatically select only the most recently installed user app. Other new or existing apps remain unselected.',
+            )"
+            @update:model-value="setAutoAdd"
+          >
+            <template #start>
+              <span class="applications-auto-add__icon"><MiuixIcon :icon="Update" :size="22" /></span>
+            </template>
+          </MiuixSwitchPreference>
+        </MiuixCard>
         <button
           v-for="entry in renderedEntries"
           :key="entry.targetKey"
@@ -553,6 +592,7 @@ defineExpose({ dismissOverlay, hasOverlay })
                 {{ translate('app_user_label', 'User') }} {{ entry.userId }}
               </span>
             </span>
+            <span class="application-row__soter">{{ i18n.t('app_soter_calls', soterCallsFor(entry)) }}</span>
           </span>
           <span class="application-row__state" :class="entry.selected ? 'application-row__state--enabled' : 'application-row__state--disabled'">
             {{ entry.selected ? translate('app_omk_enabled', 'Managed') : translate('app_omk_disabled', 'Not added') }}
@@ -663,7 +703,6 @@ defineExpose({ dismissOverlay, hasOverlay })
 .applications-menu__item:active { background: color-mix(in srgb, var(--m-color-on-surface) 8%, transparent); }
 .applications-menu__item:disabled { opacity: .45; }
 .applications-menu__check { margin-inline-start: auto; color: var(--m-color-primary); font-weight: 700; }
-.applications-menu__check--off { color: var(--m-color-on-surface-variant-summary); }
 .applications-menu__divider { height: 1px; margin: 5px 10px; background: var(--m-color-outline-variant); }
 .applications-pull { display: flex; height: 0; align-items: center; justify-content: center; overflow: hidden; transition: height 160ms ease; contain: layout paint; }
 .applications-pull__inner { display: grid; justify-items: center; gap: 8px; padding-top: 8px; }
@@ -675,6 +714,8 @@ defineExpose({ dismissOverlay, hasOverlay })
 .applications-pull__label { color: var(--m-color-on-surface-variant-summary); font-size: 12px; }
 .applications-list { display: grid; gap: 12px; padding: 10px 18px 28px; }
 .applications-list__loading { display: grid; justify-items: center; padding: 14px; }
+.applications-auto-add { overflow: hidden; border-radius: 16px; background: var(--m-color-surface-container-low, var(--m-color-surface-container)); }
+.applications-auto-add__icon { display: grid; place-items: center; color: var(--m-color-on-surface-variant-summary); }
 .application-row { display: flex; width: 100%; min-height: 60px; align-items: center; gap: 12px; padding: 9px 12px; border: 0; border-radius: 16px; background: var(--m-color-surface-container-low, var(--m-color-surface-container)); color: var(--m-color-on-surface); text-align: start; font: inherit; -webkit-tap-highlight-color: transparent; }
 .application-row:active { background: var(--m-color-surface-container-high); }
 .application-row__icon-frame, .application-profile__icon-frame { position: relative; display: grid; flex: none; place-items: center; overflow: hidden; color: var(--m-color-on-surface-variant-summary); background: transparent; }
@@ -684,6 +725,7 @@ defineExpose({ dismissOverlay, hasOverlay })
 .application-row__name, .application-row__package { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .application-row__name { font-size: 15px; font-weight: 600; }
 .application-row__package { color: var(--m-color-on-surface-variant-summary); font-size: 11.5px; }
+.application-row__soter { color: var(--m-color-on-surface-variant-summary); font-size: 11.5px; }
 .application-row__state { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
 .application-row__state--enabled { color: var(--m-color-primary); background: color-mix(in srgb, var(--m-color-primary) 12%, transparent); }
 .application-row__state--disabled { color: var(--m-color-on-surface-variant-summary); background: color-mix(in srgb, var(--m-color-on-surface) 10%, transparent); }

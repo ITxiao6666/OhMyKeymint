@@ -220,6 +220,57 @@ function parseRkpIssuedArtifact(value: unknown): RkpIssuedArtifact {
   }
 }
 
+export interface SoterCallStats {
+  hal: number
+  service: number
+  refused: number
+  updatedAt: number
+  /** Calls per caller uid, keyed by the canonical decimal uid. */
+  apps: Record<string, number>
+}
+
+const SOTER_CALL_KEYS = ['hal', 'service', 'refused', 'updated_at'] as const
+const MAX_SOTER_CALL_WITH_APPS = 512
+
+export function parseSoterCallStats(raw: string): SoterCallStats {
+  const value = parseCanonicalJson(raw, 'SOTER statistics')
+  if (!isRecord(value)) throw new Error('OMK returned invalid SOTER statistics')
+
+  // Published snapshots carry the per-caller table; snapshots written by an
+  // older module omit it and are still accepted.
+  const withApps = Object.keys(value).length === SOTER_CALL_KEYS.length + 1
+  const expected = withApps ? [...SOTER_CALL_KEYS, 'apps'] : [...SOTER_CALL_KEYS]
+  if (!hasOnlyKeys(value, expected)) throw new Error('OMK returned invalid SOTER statistics')
+
+  const counts = SOTER_CALL_KEYS.map(key => value[key])
+  if (counts.some(count => !Number.isSafeInteger(count) || (count as number) < 0)) {
+    throw new Error('OMK returned invalid SOTER statistics')
+  }
+
+  const apps: Record<string, number> = {}
+  if (withApps) {
+    const table = value.apps
+    if (!isRecord(table) || Object.keys(table).length > MAX_SOTER_CALL_WITH_APPS) {
+      throw new Error('OMK returned invalid SOTER statistics')
+    }
+    for (const [uid, calls] of Object.entries(table)) {
+      if (!/^(0|[1-9][0-9]{0,9})$/.test(uid)
+          || !Number.isSafeInteger(calls) || (calls as number) < 0) {
+        throw new Error('OMK returned invalid SOTER statistics')
+      }
+      apps[uid] = calls as number
+    }
+  }
+
+  return {
+    hal: value.hal as number,
+    service: value.service as number,
+    refused: value.refused as number,
+    updatedAt: value.updated_at as number,
+    apps,
+  }
+}
+
 function parseRkpIssuedList(output: string): RkpIssuedArtifact[] {
   const parsed = parseCanonicalJson(output, 'issued RKP list')
   if (!isRecord(parsed) || !hasOnlyKeys(parsed, ['artifacts'])
@@ -606,6 +657,12 @@ export class Cli {
     }
   }
 
+  async getSoterStats(): Promise<SoterCallStats> {
+    const { keymint } = await this.#getHelperPaths()
+    const output = await this.#run(keymint, ['--webui-get-soter-stats'], 512)
+    return parseSoterCallStats(output)
+  }
+
   async startApplication(packageName: string, userId: number): Promise<void> {
     if (!isValidPackageName(packageName) || !Number.isSafeInteger(userId) || userId < 0) {
       throw new Error('Invalid application launch target')
@@ -640,16 +697,17 @@ export class Cli {
   }
 
   /**
-   * Restart the Android userspace so `SystemConfig` rebuilds its feature map.
+   * Reboot the device so the StrongBox mask is applied from a fresh boot.
    *
-   * The StrongBox mask is applied to that boot-time map, so the system feature
-   * list only changes after a userspace restart. A soft reboot is enough and
-   * keeps the kernel and module state intact.
+   * The mask is installed by the Zygisk payload, which only reaches processes
+   * that start after it is loaded, and `SystemConfig` keeps the feature map it
+   * built when `system_server` started. Restarting only the Android userspace
+   * cannot guarantee either, so the WebUI reboots the whole device.
    */
-  async softReboot(): Promise<void> {
-    const { errno, stderr } = await exec('/data/adb/ksu/bin/ksud soft-reboot')
+  async reboot(): Promise<void> {
+    const { errno, stderr } = await exec('/system/bin/reboot')
     if (errno !== 0) {
-      throw new Error(stderr.trim() || `ksud soft-reboot exited with ${errno}`)
+      throw new Error(stderr.trim() || `reboot exited with ${errno}`)
     }
   }
 

@@ -1,4 +1,5 @@
 use crate::android::security::keystore::IKeyAttestationApplicationIdProvider::IKeyAttestationApplicationIdProvider;
+use crate::android::security::keystore::KeyAttestationApplicationId::KeyAttestationApplicationId;
 use crate::filter::PackageResolution;
 use crate::top::qwq2333::ohmykeymint::CallerInfo::CallerInfo;
 use crate::top::qwq2333::ohmykeymint::IOhMyAuthorizationService::IOhMyAuthorizationService;
@@ -321,24 +322,49 @@ fn non_isolated_package_uid(uid: u32, android_major: Option<i32>) -> Option<u32>
 }
 
 fn resolve_package_names_for_uid(uid: u32) -> Result<Vec<String>> {
-    if crate::legacy::should_use_aaid_provider() {
-        crate::legacy::resolve_package_names_for_uid(uid)
-    } else {
-        resolve_package_names_for_uid_once(uid)
+    Ok(resolve_application_id(uid)?
+        .packageInfos
+        .into_iter()
+        .map(|package| package.packageName)
+        .filter(|package_name| !package_name.is_empty())
+        .collect())
+}
+
+/// Resolve the caller's attestation application id for a KeyMint request that
+/// carries an attestation challenge.
+///
+/// KeyMint runs outside keystore2, where the AAID provider is not necessarily
+/// reachable, so the caller's application id is resolved here and handed to OMK
+/// with the request. A lookup failure is reported as `None`; OMK then answers with
+/// the retryable Keystore AAID error instead of a system error.
+pub fn resolve_attestation_application_id(uid: u32) -> Option<KeyAttestationApplicationId> {
+    ensure_process_state();
+    // KeyMint substitutes the fixed AndroidSystem id for these uids itself, so
+    // asking the provider for them would only cost a Binder round trip.
+    if matches!(uid, 0 | 1000) {
+        return None;
+    }
+    let package_uid =
+        non_isolated_package_uid(uid, kmr_common::android_version::android_major_version())
+            .unwrap_or(uid);
+    match resolve_application_id(package_uid) {
+        Ok(application_id) => Some(application_id),
+        Err(error) => {
+            warn!("failed to resolve attestation application id for uid {uid}: {error:#}");
+            None
+        }
     }
 }
 
-fn resolve_package_names_for_uid_once(uid: u32) -> Result<Vec<String>> {
-    let app_id = with_pm_retry(|pm| {
-        pm.getKeyAttestationApplicationId(uid as i32)
-            .context("getKeyAttestationApplicationId failed")
-    })?;
-    Ok(app_id
-        .packageInfos
-        .into_iter()
-        .map(|pkg| pkg.packageName)
-        .filter(|pkg| !pkg.is_empty())
-        .collect())
+fn resolve_application_id(uid: u32) -> Result<KeyAttestationApplicationId> {
+    if crate::legacy::should_use_aaid_provider() {
+        crate::legacy::resolve_application_id_for_uid(uid)
+    } else {
+        with_pm_retry(|pm| {
+            pm.getKeyAttestationApplicationId(uid as i32)
+                .context("getKeyAttestationApplicationId failed")
+        })
+    }
 }
 
 fn get_pm() -> Result<Strong<dyn IKeyAttestationApplicationIdProvider>> {

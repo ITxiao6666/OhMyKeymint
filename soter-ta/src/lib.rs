@@ -9,3 +9,4 @@ pub mod parcel;
 pub mod platform;
 pub mod service;
 pub mod state;
+pub mod stats;
