@@ -6,8 +6,24 @@ use std::{
     fs,
     io::Read,
     os::{fd::AsRawFd, unix::net::UnixStream},
+    path::Path,
+    process::{Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
     time::Duration,
 };
+
+/// Poll interval while no host is instrumented yet: a client that started the
+/// host on demand must not be able to finish a scan before the payload loads.
+const FAST_POLL: Duration = Duration::from_millis(250);
+const IDLE_POLL: Duration = Duration::from_secs(5);
+const SOTER_HOST_SERVICE: &str = "com.tencent.soter.soterserver/.SoterService";
+const SOTER_HOST_WHITELIST: &str = "+com.tencent.soter.soterserver";
+const PRESTART_ATTEMPTS: u32 = 15;
+const PRESTART_RETRY: Duration = Duration::from_secs(2);
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(10);
+static PRESTART: AtomicBool = AtomicBool::new(false);
+/// Set while the prestart thread is still trying, so fast polling stays bounded.
+static PRESTART_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn identity(pid: i32) -> Option<String> {
     let cmdline = fs::read(format!("/proc/{pid}/cmdline")).ok()?;
@@ -43,6 +59,104 @@ pub(crate) fn socket_context(pid: i32) -> Result<String> {
     socket_context_from_host(&fs::read_to_string(format!("/proc/{pid}/attr/current"))?)
 }
 
+/// Whether any SOTER host process exists right now.
+fn host_running() -> bool {
+    let Ok(entries) = fs::read_dir("/proc") else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        entry
+            .file_name()
+            .to_str()
+            .and_then(|name| name.parse::<i32>().ok())
+            .is_some_and(|pid| identity(pid).is_some())
+    })
+}
+
+/// Run one command with a deadline so a stalled helper cannot pin this thread.
+fn run_quiet(program: &str, args: &[&str]) -> Option<i32> {
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let deadline = std::time::Instant::now() + COMMAND_TIMEOUT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Some(status.code().unwrap_or(-1)),
+            Ok(None) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(50))
+            }
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+            Err(_) => return None,
+        }
+    }
+}
+
+/// Run one `cmd` invocation, falling back to the `su` domain.
+///
+/// The module daemon runs in the magisk domain, which servicemanager refuses to
+/// hand a binder handle to, so a direct `cmd` returns a failure code there.
+fn run_activity_command(args: &[&str]) -> Option<i32> {
+    match run_quiet("/system/bin/cmd", args) {
+        Some(0) => Some(0),
+        direct => {
+            let line = format!("/system/bin/cmd {}", args.join(" "));
+            for su in ["/system/bin/su", "/data/adb/ksu/bin/su", "/debug_ramdisk/su"] {
+                if !Path::new(su).is_file() {
+                    continue;
+                }
+                if run_quiet(su, &["-c", &line]) == Some(0) {
+                    return Some(0);
+                }
+            }
+            direct
+        }
+    }
+}
+
+/// Start the SOTER host before a client binds it, once per process.
+///
+/// The forwarding payload is installed by ptrace, so a host that an application
+/// starts through `bindService` is only instrumented after the watcher polls and
+/// injects it; the caller's first scan can finish before that. Starting the host
+/// here and whitelisting it from background-start restrictions leaves an
+/// instrumented host in place before the first client call. Every failure is
+/// best effort: without the prestart the watcher still instruments whatever
+/// starts the host, exactly as before.
+fn prestart_host() {
+    if PRESTART.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    PRESTART_ACTIVE.store(true, Ordering::Release);
+    std::thread::spawn(|| {
+        for attempt in 1..=PRESTART_ATTEMPTS {
+            if host_running() {
+                log::info!(target: "omk_soter_local", "event=soter path=native_local stage=prestart state=host_running attempt={attempt}");
+                PRESTART_ACTIVE.store(false, Ordering::Release);
+                return;
+            }
+            let allow = run_activity_command(&["deviceidle", "whitelist", SOTER_HOST_WHITELIST]);
+            let start =
+                run_activity_command(&["activity", "start-service", "-n", SOTER_HOST_SERVICE]);
+            log::info!(target: "omk_soter_local", "event=soter path=native_local stage=prestart attempt={attempt} allow={allow:?} start={start:?}");
+            if start == Some(0) {
+                PRESTART_ACTIVE.store(false, Ordering::Release);
+                return;
+            }
+            std::thread::sleep(PRESTART_RETRY);
+        }
+        log::warn!(target: "omk_soter_local", "event=soter path=native_local stage=prestart state=exhausted attempts={PRESTART_ATTEMPTS}");
+        PRESTART_ACTIVE.store(false, Ordering::Release);
+    });
+}
+
 pub fn run() -> Result<()> {
     if unsafe { libc::geteuid() } != 0 {
         bail!("native SOTER supervisor requires root");
@@ -73,6 +187,7 @@ pub fn run() -> Result<()> {
     let mut last_state = None;
     log::info!(target: "omk_soter_local", "event=soter path=native_local stage=watch state=started");
     loop {
+        let mut interval = IDLE_POLL;
         let state = if matches!(soter_ta::bridge::active_config(), Ok(Some(_))) {
             let mut live = BTreeSet::new();
             let mut unsupported = 0;
@@ -122,6 +237,19 @@ pub fn run() -> Result<()> {
                 }
             }
             injected.retain(|id| live.contains(id));
+            if injected.is_empty() {
+                // Poll fast only where the race exists: a host that is already
+                // running is instrumented before its first call, and the boot
+                // window while the prestart is still starting it stays bounded
+                // by the prestart attempts. Everywhere else the idle cadence
+                // keeps this loop's /proc scan out of the way.
+                if !live.is_empty() || PRESTART_ACTIVE.load(Ordering::Acquire) {
+                    interval = FAST_POLL;
+                }
+                if live.is_empty() {
+                    prestart_host();
+                }
+            }
             if live.is_empty() {
                 "waiting_for_soterserver"
             } else if unsupported == live.len() {
@@ -138,7 +266,7 @@ pub fn run() -> Result<()> {
             log::info!(target: "omk_soter_local", "event=soter path=native_local stage=watch state={state}");
             last_state = Some(state);
         }
-        std::thread::sleep(Duration::from_secs(5));
+        std::thread::sleep(interval);
     }
 }
 

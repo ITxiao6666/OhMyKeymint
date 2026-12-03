@@ -1585,7 +1585,14 @@ identity implementation cannot currently complete fingerprint-payment signing.
 
 The native root supervisor injects only the exact ARM64
 com.tencent.soter.soterserver process and intercepts supported vendor HAL
-requests during the selected app's Binder call. This requires a working
+requests during the selected app's Binder call. While no host is instrumented
+the supervisor polls quickly instead of every five seconds, and it starts the
+host itself (with the background-start whitelist it needs) so a client that
+binds the host on demand cannot finish a first scan before the payload loads. A
+Binder thread that was already blocked when the payload loaded delivers its first
+inbound transaction without an inbound scope; lookup requests (hasAsk, hasAuth)
+carry the caller uid, so those are still answered from the local identity, while
+every other method keeps going to the original HAL until the thread has a scope. This requires a working
 Tencent service and a supported vendor AIDL/HIDL path. A saved switch or
 generated identity does not establish device support or payment acceptance.
 Private transport sockets retain the target SoterServer's SELinux MLS range

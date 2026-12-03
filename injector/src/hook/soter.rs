@@ -11,7 +11,7 @@ use super::{
 use crate::parcel;
 use soter_ta::{
     bridge::{Client, NativeReason, Observation},
-    dispatch::{Outcome, MAX_REQUEST_BYTES},
+    dispatch::{Outcome, Request, MAX_REQUEST_BYTES},
     hal::{self, Contract, OwnedReply},
 };
 use std::{
@@ -33,6 +33,9 @@ static REPLIES: LazyLock<Mutex<HashMap<(BinderStateKey, usize), OwnedReply>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 const MAX_IO: usize = 1024 * 1024;
 const BR_REPLY: u32 = 0x8040_7203;
+/// Scope identity for a synthetic reply queued by a thread that has no inbound
+/// scope yet. `drain` compares the same sentinel for such a thread.
+const UNSCOPED_SYNTHETIC: u64 = u64::MAX;
 
 pub fn enabled() -> bool {
     ENABLED.load(Ordering::Acquire)
@@ -239,25 +242,43 @@ fn observe_native(payload: &[u8], reason: NativeReason) {
     }
 }
 
+/// Caller uid of a lookup that carries one, for a thread without an inbound scope.
+///
+/// Only pure lookups are recovered: they never change local identity state, and
+/// the soterserver takes the uid from the Binder caller before forwarding it, so
+/// the request value names the same application the scope would.
+fn unscoped_lookup_uid(tx: u32, request: &Request) -> Option<u32> {
+    match (tx, request) {
+        (soter_ta::dispatch::TX_HAS_ASK, Request::Uid(uid)) => Some(*uid),
+        (soter_ta::dispatch::TX_HAS_AUTH, Request::UidKey { uid, .. }) => Some(*uid),
+        _ => None,
+    }
+}
+
 fn synthetic(connection: BinderStateKey, cmd: u32, payload: &[u8]) -> Result<bool, i32> {
     if (cmd >> 8) & 255 != b'c' as u32
         || !matches!(_ioc_nr(cmd), BC_TRANSACTION_NR | BC_TRANSACTION_SG_NR)
     {
         return Ok(false);
     }
-    let Some(scope) = current_scope() else {
-        observe_native(payload, NativeReason::NoSdkScope);
-        return Ok(false);
-    };
-    let Some(uid) = scope.uid else {
+    // An inbound scope names the application whose call is being forwarded. A
+    // Binder thread that was already blocked when the payload was injected
+    // delivers its first inbound transaction without one; lookups carry the
+    // caller uid themselves, so they stay routable, and every other method keeps
+    // going to the original HAL.
+    let scope = current_scope();
+    let scoped_uid = scope.and_then(|scope| scope.uid);
+    if scope.is_some() && scoped_uid.is_none() {
         observe_native(payload, NativeReason::UnsupportedCaller);
         return Ok(false);
-    };
+    }
     let client = CLIENT.read().unwrap_or_else(|e| e.into_inner()).clone();
-    let Some(client) = client.filter(|client| client.selected(uid)) else {
-        observe_native(payload, NativeReason::NotSelected);
-        return Ok(false);
-    };
+    if let Some(uid) = scoped_uid {
+        if !client.as_ref().is_some_and(|client| client.selected(uid)) {
+            observe_native(payload, NativeReason::NotSelected);
+            return Ok(false);
+        }
+    }
     let Some(tr) = transaction(payload) else {
         return Ok(false);
     };
@@ -273,12 +294,14 @@ fn synthetic(connection: BinderStateKey, cmd: u32, payload: &[u8]) -> Result<boo
         return Ok(false);
     };
     if contract.candidate(tr.code).is_none() {
-        client.observe(Observation::Native {
-            uid: Some(uid),
-            wire_tx: tr.code,
-            contract,
-            reason: NativeReason::UnsupportedTx,
-        });
+        if let Some(client) = client.as_ref() {
+            client.observe(Observation::Native {
+                uid: scoped_uid,
+                wire_tx: tr.code,
+                contract,
+                reason: NativeReason::UnsupportedTx,
+            });
+        }
         return Ok(false);
     }
     let offsets = if tr.offsets_size.is_multiple_of(size_of::<usize>()) {
@@ -289,7 +312,7 @@ fn synthetic(connection: BinderStateKey, cmd: u32, payload: &[u8]) -> Result<boo
             .map(|v| u64::from_ne_bytes(*v) as usize)
             .collect::<Vec<_>>()
     } else {
-        log::warn!(target: "omk_soter_local", "event=soter path=native_local stage=decode uid={uid} wire_tx={} reason=invalid_offsets", tr.code);
+        log::warn!(target: "omk_soter_local", "event=soter path=native_local stage=decode uid={scoped_uid:?} wire_tx={} reason=invalid_offsets", tr.code);
         return Err(libc::EINVAL);
     };
     let (tx, request) =
@@ -298,27 +321,52 @@ fn synthetic(connection: BinderStateKey, cmd: u32, payload: &[u8]) -> Result<boo
         }) {
             Ok(Some(resolved)) => resolved,
             Ok(None) => {
-                client.observe(Observation::Native {
-                    uid: Some(uid),
-                    wire_tx: tr.code,
-                    contract,
-                    reason: NativeReason::UnsupportedTx,
-                });
+                if let Some(client) = client.as_ref() {
+                    client.observe(Observation::Native {
+                        uid: scoped_uid,
+                        wire_tx: tr.code,
+                        contract,
+                        reason: NativeReason::UnsupportedTx,
+                    });
+                }
                 return Ok(false);
             }
             Err(_) => {
-                client.observe(Observation::Native {
-                    uid: Some(uid),
-                    wire_tx: tr.code,
-                    contract,
-                    reason: NativeReason::DecodeFailed,
-                });
+                if let Some(client) = client.as_ref() {
+                    client.observe(Observation::Native {
+                        uid: scoped_uid,
+                        wire_tx: tr.code,
+                        contract,
+                        reason: NativeReason::DecodeFailed,
+                    });
+                }
                 // The wire number can name different reply shapes in the two
                 // AIDL layouts. Reject the boundary instead of guessing a method
                 // or issuing a successful request to the original HAL.
                 return Err(libc::EINVAL);
             }
         };
+    let uid = match scoped_uid {
+        Some(uid) => uid,
+        None => match unscoped_lookup_uid(tx, &request) {
+            Some(uid) => {
+                log::info!(
+                    target: "omk_soter_local",
+                    "event=soter path=native_local stage=route uid={uid} wire_tx={} reason=unscoped_lookup",
+                    tr.code
+                );
+                uid
+            }
+            None => {
+                observe_native(payload, NativeReason::NoSdkScope);
+                return Ok(false);
+            }
+        },
+    };
+    let Some(client) = client.filter(|client| client.selected(uid)) else {
+        observe_native(payload, NativeReason::NotSelected);
+        return Ok(false);
+    };
     // Native-only operations never consume synthetic reply capacity.
     // Check ownership bounds before changing local identity state.
     {
@@ -359,9 +407,10 @@ fn synthetic(connection: BinderStateKey, cmd: u32, payload: &[u8]) -> Result<boo
     let mut event = BR_REPLY.to_ne_bytes().to_vec();
     event.extend_from_slice(bytes_of(&response));
     REPLIES.lock().unwrap_or_else(|e| e.into_inner()).insert((connection, pointer), reply);
+    let synthetic_scope = scope.map_or(UNSCOPED_SYNTHETIC, |scope| scope.id);
     STATE.with(|s| {
         s.borrow_mut().connections.entry(connection).or_default().synthetic.push_back(Synthetic {
-            scope: scope.id,
+            scope: synthetic_scope,
             events: VecDeque::from([BR_TRANSACTION_COMPLETE_CMD.to_ne_bytes().to_vec(), event]),
         })
     });
@@ -369,14 +418,14 @@ fn synthetic(connection: BinderStateKey, cmd: u32, payload: &[u8]) -> Result<boo
 }
 
 fn drain(connection: BinderStateKey, capacity: usize) -> Result<Option<Vec<u8>>, i32> {
-    let scope = current_scope().map(|s| s.id);
+    let scope = current_scope().map_or(UNSCOPED_SYNTHETIC, |s| s.id);
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         let state = s.connections.entry(connection).or_default();
         if native_pending(connection) {
             return Ok(None);
         }
-        let Some(pending) = state.synthetic.front_mut().filter(|v| Some(v.scope) == scope) else {
+        let Some(pending) = state.synthetic.front_mut().filter(|v| v.scope == scope) else {
             return Ok(None);
         };
         let mut bytes = Vec::new();
@@ -572,6 +621,24 @@ mod tests {
 
     static DRIVER_WRITES: AtomicUsize = AtomicUsize::new(0);
     #[test]
+    fn only_lookups_recover_a_caller_uid_without_an_inbound_scope() {
+        use soter_ta::dispatch::{
+            Request, TX_EXPORT_ASK, TX_GENERATE_ASK, TX_HAS_ASK, TX_HAS_AUTH,
+        };
+
+        assert_eq!(unscoped_lookup_uid(TX_HAS_ASK, &Request::Uid(10081)), Some(10081));
+        assert_eq!(
+            unscoped_lookup_uid(TX_HAS_AUTH, &Request::UidKey { uid: 10221, kname: "auth".into() }),
+            Some(10221)
+        );
+        // Generation and export stay on the original HAL until the thread has a
+        // scope, so an unscoped request can never change local identity state.
+        assert_eq!(unscoped_lookup_uid(TX_GENERATE_ASK, &Request::Uid(10081)), None);
+        assert_eq!(unscoped_lookup_uid(TX_EXPORT_ASK, &Request::Uid(10081)), None);
+        assert_eq!(unscoped_lookup_uid(TX_HAS_ASK, &Request::None), None);
+    }
+
+    #[test]
     fn native_observation_does_not_change_unscoped_routing_or_fault_on_bad_buffers() {
         const TRANSACTION: u32 = 0x4040_6300; // BC_TRANSACTION, arm64 Binder UAPI.
         let mut tr: binder_transaction_data = unsafe { std::mem::zeroed() };
@@ -738,6 +805,20 @@ mod tests {
         receive(fd, connection, &BR_TRANSACTION_COMPLETE_CMD.to_ne_bytes());
         assert!(current_scope().is_none());
         reset_thread(connection);
+    }
+    #[test]
+    fn a_reply_queued_without_a_scope_drains_on_the_same_thread() {
+        reset_thread(125);
+        assert!(current_scope().is_none());
+        STATE.with(|s| {
+            s.borrow_mut().connections.entry(125).or_default().synthetic.push_back(Synthetic {
+                scope: UNSCOPED_SYNTHETIC,
+                events: VecDeque::from([vec![3; 8]]),
+            })
+        });
+        assert_eq!(drain(125, 8).unwrap(), Some(vec![3; 8]));
+        assert_eq!(drain(125, 8).unwrap(), None);
+        reset_thread(125);
     }
     #[test]
     fn pending_reply_drains_once_in_complete_commands() {
