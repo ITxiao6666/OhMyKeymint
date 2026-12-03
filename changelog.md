@@ -1,10 +1,10 @@
-## 1.4.6 (274-a6afaa5)
+修复 ColorOS 17 系统导致的一些问题，并新增 SOTER 调用次数显示。
 
-对齐原版 keystore2 的 KEY_ID 范围，并完善 WebUI 交互。
+- 密钥证明：AAID 改由 injector 在 keystore2 进程内解析后随请求传给 KeyMint，修复 ColorOS 17 / Android 17 上生成带 attestation challenge 的密钥报 SYSTEM_ERROR 的问题；获取失败时改为返回可重试的 GET_ATTESTATION_APPLICATION_ID_FAILED。
+- 诊断：Binder 服务查找失败不再被折叠成 NameNotFound，日志保留真实原因。
+- 隐藏 StrongBox：「重启设备」由软重启改为整机重启，Magisk 环境下也能正常执行。
+- 应用页：每个应用行显示 SOTER 调用次数（HAL / 服务两条路径，按调用方 UID 累计，跨 keymint 重启保留）。
+- 应用页：「自动添加新应用包名」从更多菜单移到列表顶部，改为常驻开关。
+- 其它：修正 KEY_ID 改为有符号 64 位后遗留的过期单测，并按新版 clippy 调整上游遗留写法。
 
-- KEY_ID 恢复为全有符号 64 位随机（跳过 0），与上游 keystore2 分布一致。
-- 应用详情：启动/重新启动改为先解析启动组件再 am start，修复 unable to resolve Intent。
-- 应用列表：已接管应用默认置顶；状态徽标改为「已接管」；尺寸收紧、图标去掉紫底。
-- 应用列表：菜单去掉「刷新」，改为 KernelSU 风格胶囊下拉刷新；修复菜单点击被遮罩拦截。
-- 设置：移除「顶栏与底栏模糊」；StrongBox 开关改名并简化说明。
-- 底栏：键盘弹出时下移到屏幕底部，不再浮在键盘上方。
+安装：Magisk / KernelSU / APatch 直接刷入本 zip，重启生效。arm64-v8a。
