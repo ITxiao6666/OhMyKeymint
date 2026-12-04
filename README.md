@@ -1,8 +1,10 @@
 # Custom My Keymint（第三方版本）
 
-> 本仓库是基于 [qwq233/OhMyKeymint](https://github.com/qwq233/OhMyKeymint) 修改的第三方版本，**不是官方版本，也不代表上游维护者**。本版本的问题请反馈至[本仓库](https://github.com/ITxiao6666/OhMyKeymint/issues)。
+> 本仓库是基于 [qwq233/OhMyKeymint](https://github.com/qwq233/OhMyKeymint) 修改的第三方版本，**不是官方版本，也不代表上游维护者**。本版本的问题请反馈至[本仓库](https://github.com/ITxiao6666/CustomMyKeymint/issues)。
 
 面向 Android 的自定义 Keystore / KeyMint 实现，提供应用配置、Keybox 管理及配套 WebUI。
+
+> 项目现名 **CustomMyKeymint**（仍简称 OMK）；模块 id `oh_my_keymint`、日志标签与产物文件名 `OhMyKeymint-*` 保持不变，以免破坏升级与脚本。
 
 ## 安装与使用
 

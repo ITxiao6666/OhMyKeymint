@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/KernelSU-Modules/tools/main/schemas/module.schema.json
 schemaVersion: 1
 id: oh_my_keymint
-name: Oh My Keymint
+name: CustomMyKeymint
 summary: Custom keystore implementation for Android Keystore Spoofer
 description: README.md
 license: custom
