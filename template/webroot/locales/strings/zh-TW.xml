@@ -118,6 +118,16 @@
     <string name="app_targets_title">新增套件名稱</string>
     <string name="app_targets_filter_aria">篩選應用程式</string>
     <string name="app_targets_empty">沒有符合的應用程式</string>
+    <string name="app_key_reset">重設金鑰材料</string>
+    <string name="app_key_reset_desc">清除該 App 在系統端保存的金鑰，下次啟動會重新產生。</string>
+    <string name="app_key_reset_confirm_title">重設金鑰材料？</string>
+    <string name="app_key_reset_warning">會刪除該系統端為此 App 保存的全部金鑰（含認證金鑰）。App 下次啟動會自動重建，但用舊金鑰加密的本機資料將無法解密。</string>
+    <string name="app_key_reset_confirm">重設</string>
+    <string name="app_key_reset_running">正在重設…</string>
+    <string name="app_key_reset_done">已清除 %s 個系統端金鑰</string>
+    <string name="home_keybox_expiry">憑證有效至</string>
+    <string name="home_keybox_expiry_days">剩 %s 天</string>
+    <string name="home_keybox_expired">已過期</string>
     <string name="filter_all">全部</string>
     <string name="filter_selected">已選擇</string>
     <string name="filter_unselected">未選擇</string>

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   MiuixButton,
   MiuixCard,
+  MiuixDialog,
   MiuixIcon,
   MiuixIconButton,
   MiuixProgressIndicator,
@@ -170,6 +171,26 @@ const autoAddBusy = ref(false)
 const soterStats = ref<SoterCallStats | null>(null)
 const soterStatsLoading = ref(false)
 
+async function resetSystemKeys(): Promise<void> {
+  const entry = activeApp.value
+  if (!entry || entry.uid === null || keyResetBusy.value) return
+  keyResetBusy.value = true
+  keyResetError.value = ''
+  try {
+    const deleted = await props.cli.purgeAppKeys(entry.uid)
+    keyResetResult.value = deleted
+    keyResetConfirmOpen.value = false
+    void showSnackbar({
+      message: translate('app_key_reset_done', 'Cleared %s System key(s)').replace('%s', String(deleted.length)),
+      duration: 4000,
+    })
+  } catch (error) {
+    keyResetError.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    keyResetBusy.value = false
+  }
+}
+
 function soterCallsFor(entry: AppEntry): number {
   const stats = soterStats.value
   if (stats === null || entry.uid === null) return 0
@@ -177,6 +198,10 @@ function soterCallsFor(entry: AppEntry): number {
 }
 
 const identityOpen = ref(false)
+const keyResetConfirmOpen = ref(false)
+const keyResetBusy = ref(false)
+const keyResetError = ref('')
+const keyResetResult = ref<string[] | null>(null)
 const identityTarget = ref('')
 const identityLabel = ref('')
 const identityBatchTargets = ref<string[] | undefined>()
@@ -675,6 +700,41 @@ defineExpose({ dismissOverlay, hasOverlay })
           <MiuixIcon :icon="ChevronForward" :size="20" />
         </button>
       </MiuixCard>
+
+      <MiuixCard class="application-profile__section" press-feedback="none">
+        <button type="button" class="application-profile__action" :disabled="keyResetBusy || activeApp.uid === null" @click="keyResetError = ''; keyResetResult = null; keyResetConfirmOpen = true">
+          <span class="application-profile__action-icon"><MiuixIcon :icon="Clear" :size="22" /></span>
+          <span class="application-profile__action-copy">
+            <strong>{{ translate('app_key_reset', 'Reset key material') }}</strong>
+            <small>{{ translate('app_key_reset_desc', 'Clear this app\'s System-side keys so the next start recreates them.') }}</small>
+          </span>
+          <MiuixProgressIndicator v-if="keyResetBusy" type="circular" :size="18" />
+          <MiuixIcon v-else :icon="ChevronForward" :size="20" />
+        </button>
+      </MiuixCard>
+
+      <MiuixDialog
+        :model-value="keyResetConfirmOpen"
+        :title="translate('app_key_reset_confirm_title', 'Reset key material?')"
+        :close-on-click-modal="!keyResetBusy"
+        @update:model-value="value => { if (!keyResetBusy) keyResetConfirmOpen = value }"
+      >
+        <div class="confirm-sheet">
+          <p>{{ translate('app_key_reset_warning', 'Deletes every System-side key this app owns, including its attestation key. The next start recreates them, but data encrypted with the old keys cannot be decrypted.') }}</p>
+          <p v-if="keyResetResult">{{ translate('app_key_reset_done', 'Cleared %s System key(s)').replace('%s', String(keyResetResult.length)) }}</p>
+          <p v-if="keyResetError" role="alert">{{ keyResetError }}</p>
+          <p v-if="keyResetBusy" role="status">{{ translate('app_key_reset_running', 'Resetting…') }}</p>
+          <div class="confirm-actions">
+            <MiuixButton :disabled="keyResetBusy" @click="keyResetConfirmOpen = false">
+              {{ translate('functional_button_cancel', 'Cancel') }}
+            </MiuixButton>
+            <MiuixButton type="primary" :disabled="keyResetBusy" @click="resetSystemKeys">
+              <MiuixProgressIndicator v-if="keyResetBusy" type="circular" :size="18" />
+              {{ translate('app_key_reset_confirm', 'Reset') }}
+            </MiuixButton>
+          </div>
+        </div>
+      </MiuixDialog>
     </div>
 
     <SoterIdentityDialog

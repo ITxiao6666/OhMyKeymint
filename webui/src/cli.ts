@@ -638,6 +638,25 @@ export class Cli {
     if (output !== 'rkp_removed') throw new Error('OMK returned an unexpected RKP removal result')
   }
 
+  async purgeAppKeys(uid: number): Promise<string[]> {
+    if (!Number.isSafeInteger(uid) || uid < 10000 || uid > 199999) {
+      throw new Error('Invalid application UID')
+    }
+    const { keymint } = await this.#getHelperPaths()
+    const output = await this.#run(
+      keymint,
+      ['--webui-purge-app-keys', String(uid), '--confirm-purge'],
+      65536,
+      60_000,
+    )
+    const parsed: unknown = JSON.parse(output)
+    if (!isRecord(parsed) || !Array.isArray(parsed.deleted)
+        || !parsed.deleted.every((item: unknown) => typeof item === 'string')) {
+      throw new Error('OMK returned an unexpected key reset result')
+    }
+    return parsed.deleted
+  }
+
   async getAppPatchLevels(): Promise<AppPatchProfiles> {
     const { keymint } = await this.#getHelperPaths()
     const output = await this.#run(keymint, ['--webui-get-app-patch-levels'], MAX_APP_PATCH_LEVELS_JSON_BYTES)

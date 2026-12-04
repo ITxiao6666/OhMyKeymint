@@ -58,6 +58,7 @@ const keyboxStatus = ref<KeyboxStatus>('loading')
 const keyboxSource = ref<'google_hardware' | 'google_remote' | 'unknown'>('unknown')
 const keyboxLevel = ref<'tee' | 'strongbox' | 'unknown'>('unknown')
 const keyboxRevocation = ref<KeyboxRevocationStatus>('not_checked')
+const keyboxExpiry = ref<number | null>(null)
 const diagnostics = shallowRef<DiagnosticsState | null>(null)
 const diagnosticsStatus = ref<'loading' | 'ready' | 'error'>('loading')
 const teeStatus = ref<TeeStatus>('loading')
@@ -410,7 +411,12 @@ async function refreshIdentity(force = false): Promise<void> {
       keyboxSource.value = value.source
       keyboxLevel.value = value.level
       keyboxRevocation.value = value.valid ? 'checking' : value.revocation
-    } else keyboxStatus.value = 'error'
+      if (value.valid) void loadKeyboxExpiry()
+      else keyboxExpiry.value = null
+    } else {
+      keyboxStatus.value = 'error'
+      keyboxExpiry.value = null
+    }
     if (patch.status === 'fulfilled') securityPatch.value = patch.value
     if (tee.status === 'fulfilled') teeStatus.value = 'normal'
     else teeStatus.value = 'error'
@@ -430,6 +436,29 @@ async function refreshIdentity(force = false): Promise<void> {
     }
   } catch (error) {
     console.error('Unable to load OMK identity:', error)
+  }
+}
+
+/// Earliest notAfter across every certificate the installed Keybox presents.
+///
+/// The chain stops verifying as soon as its first certificate expires, and a
+/// locally issued RKP keybox can carry a leaf that lives only days, so the Home
+/// card warns before an app starts failing attestation for no visible reason.
+async function loadKeyboxExpiry(): Promise<void> {
+  try {
+    const inspector = await cli.getKeyboxInspector()
+    const stamps: number[] = []
+    for (const chain of [inspector.rsa, inspector.ec]) {
+      if (!chain) continue
+      for (const certificate of chain.certificates) {
+        const at = Date.parse(certificate.valid_until)
+        if (Number.isFinite(at)) stamps.push(at)
+      }
+    }
+    keyboxExpiry.value = stamps.length ? Math.min(...stamps) : null
+  } catch (error) {
+    console.error('Unable to read the Keybox expiry:', error)
+    keyboxExpiry.value = null
   }
 }
 
@@ -904,6 +933,7 @@ watch(rkpRemoveConfirmOpen, open => {
           :keybox-source="keyboxSource"
           :keybox-level="keyboxLevel"
           :keybox-revocation="keyboxRevocation"
+          :keybox-expiry="keyboxExpiry"
           :diagnostics="diagnostics"
           :diagnostics-status="diagnosticsStatus"
           :tee-status="teeStatus"

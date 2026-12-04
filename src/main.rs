@@ -39,6 +39,7 @@ pub mod macros;
 pub mod pif_spoof;
 pub mod plat;
 pub mod proto;
+pub mod purge_keys;
 pub mod rkp_repair;
 pub mod rkp_v1_bridge;
 pub mod security_patch;
@@ -891,6 +892,41 @@ fn handle_webui_maintenance_command(
     }
 }
 
+#[derive(Serialize)]
+struct WebUiPurgedKeys {
+    deleted: Vec<String>,
+}
+
+/// `--webui-purge-app-keys <uid> --confirm-purge`
+///
+/// Deletes the app's System-side keystore entries so the next start recreates
+/// them on whichever backend currently answers. Destructive by design: the
+/// confirmation flag is mandatory and the caller must name an application UID.
+fn handle_webui_purge_app_keys_command(
+    mut args: impl Iterator<Item = String>,
+) -> Option<Result<String, String>> {
+    if args.next().as_deref() != Some("--webui-purge-app-keys") {
+        return None;
+    }
+    let result = (|| -> Result<String, String> {
+        let uid = args
+            .next()
+            .ok_or_else(|| "resetting app key material requires an application UID".to_string())?
+            .parse::<u32>()
+            .map_err(|_| "invalid application UID".to_string())?;
+        if args.next().as_deref() != Some("--confirm-purge") {
+            return Err("resetting app key material requires --confirm-purge".to_string());
+        }
+        if args.next().is_some() {
+            return Err("resetting app key material accepts one UID".to_string());
+        }
+        let deleted = purge_keys::purge(uid).map_err(|error| format!("{error:#}"))?;
+        serde_json::to_string(&WebUiPurgedKeys { deleted })
+            .map_err(|error| format!("cannot encode the reset result: {error}"))
+    })();
+    Some(result)
+}
+
 fn handle_local_rkp_command(
     mut args: impl Iterator<Item = String>,
 ) -> Option<Result<String, String>> {
@@ -983,6 +1019,7 @@ fn main() {
         .or_else(handle_webui_soter_command)
         .or_else(|| handle_webui_app_patch_command(std::env::args().skip(1)))
         .or_else(|| handle_local_rkp_command(std::env::args().skip(1)))
+        .or_else(|| handle_webui_purge_app_keys_command(std::env::args().skip(1)))
         .or_else(|| handle_webui_maintenance_command(std::env::args().skip(1)))
     {
         match result {

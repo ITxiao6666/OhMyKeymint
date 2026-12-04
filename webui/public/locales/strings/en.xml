@@ -166,6 +166,16 @@
     <string name="app_omk_disabled">Not added</string>
 <string name="app_pull_pull">Pull to refresh</string>
 <string name="app_pull_release">Release to refresh</string>
+    <string name="app_key_reset">Reset key material</string>
+    <string name="app_key_reset_desc">Clear this app's System-side keys so the next start recreates them.</string>
+    <string name="app_key_reset_confirm_title">Reset key material?</string>
+    <string name="app_key_reset_warning">Deletes every System-side key this app owns, including its attestation key. The next start recreates them, but data encrypted with the old keys cannot be decrypted.</string>
+    <string name="app_key_reset_confirm">Reset</string>
+    <string name="app_key_reset_running">Resetting…</string>
+    <string name="app_key_reset_done">Cleared %s System key(s)</string>
+    <string name="home_keybox_expiry">Certificate valid until</string>
+    <string name="home_keybox_expiry_days">%s day(s) left</string>
+    <string name="home_keybox_expired">Expired</string>
 <string name="app_pull_refreshing">Refreshing…</string>
     <string name="app_omk_scope_title">Add to OMK</string>
     <string name="app_omk_scope_desc">Route supported Keystore requests from this app through CustomMyKeymint.</string>

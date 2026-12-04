@@ -166,6 +166,16 @@
     <string name="app_omk_disabled">未接管</string>
 <string name="app_pull_pull">下拉刷新</string>
 <string name="app_pull_release">松开刷新</string>
+    <string name="app_key_reset">重置密钥材料</string>
+    <string name="app_key_reset_desc">清除该 App 在系统侧保存的密钥，下次启动会重新生成。</string>
+    <string name="app_key_reset_confirm_title">重置密钥材料？</string>
+    <string name="app_key_reset_warning">会删除该系统侧为该 App 保存的全部密钥（含认证密钥）。App 下次启动会自动重建，但用旧密钥加密的本地数据将无法解密。</string>
+    <string name="app_key_reset_confirm">重置</string>
+    <string name="app_key_reset_running">正在重置…</string>
+    <string name="app_key_reset_done">已清除 %s 个系统侧密钥</string>
+    <string name="home_keybox_expiry">证书有效期至</string>
+    <string name="home_keybox_expiry_days">剩 %s 天</string>
+    <string name="home_keybox_expired">已过期</string>
 <string name="app_pull_refreshing">正在刷新…</string>
     <string name="app_omk_scope_title">添加到 OMK</string>
     <string name="app_omk_scope_desc">将该应用支持的 Keystore 请求路由到 CustomMyKeymint。</string>
