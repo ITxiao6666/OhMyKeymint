@@ -4,8 +4,6 @@
 
 面向 Android 的自定义 Keystore / KeyMint 实现，提供应用配置、Keybox 管理及配套 WebUI。
 
-> 项目现名 **CustomMyKeymint**（仍简称 OMK）；模块 id `oh_my_keymint`、日志标签与产物文件名 `OhMyKeymint-*` 保持不变，以免破坏升级与脚本。
-
 ## 安装与使用
 
 需要 **Android 12 及以上**，以及 KernelSU 或 Magisk。
