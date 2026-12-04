@@ -500,13 +500,19 @@ as an automatic repair; those operations can destroy other required inputs.
 ### Why did an app lose a key after I added it to or removed it from `scoop`?
 
 Normal System keys and OMK keys are kept separately. Moving an app between the
-two services does not copy its existing keys. The app may then report a missing key,
-fail to decrypt data, or ask to register again.
+two services does not copy its existing keys. A key lookup, update, delete or
+grant that OMK never created keeps the System answer, so a key the app made
+before takeover stays usable through System; a key that OMK created is not
+available after the app is routed back to System. Either way an app that already
+set itself up can still report a missing key, fail to decrypt data, or ask to
+register again.
 
 Choose the app's routing before signing in or setting it up, then keep that
 choice stable. If it has already changed, use the app's own sign-out, reset, or
 re-registration process. Be aware that clearing app data can remove local
-information.
+information. A failure that persists after the switch means the app's stored
+data was encrypted with a key the answering backend does not hold; reset the app
+through its own flow.
 
 ## Troubleshooting
 

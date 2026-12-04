@@ -313,7 +313,10 @@ fn synthetic(connection: BinderStateKey, cmd: u32, payload: &[u8]) -> Result<boo
             .collect::<Vec<_>>()
     } else {
         log::warn!(target: "omk_soter_local", "event=soter path=native_local stage=decode uid={scoped_uid:?} wire_tx={} reason=invalid_offsets", tr.code);
-        return Err(libc::EINVAL);
+        // Without an inbound scope this call is only an attempted lookup
+        // recovery; a malformed buffer keeps the original HAL path instead of
+        // failing a request the hooked thread never inspected before.
+        return if scoped_uid.is_none() { Ok(false) } else { Err(libc::EINVAL) };
     };
     let (tx, request) =
         match contract.resolve_request(tr.code, &data, start, &offsets, |address, size| {
@@ -342,8 +345,10 @@ fn synthetic(connection: BinderStateKey, cmd: u32, payload: &[u8]) -> Result<boo
                 }
                 // The wire number can name different reply shapes in the two
                 // AIDL layouts. Reject the boundary instead of guessing a method
-                // or issuing a successful request to the original HAL.
-                return Err(libc::EINVAL);
+                // or issuing a successful request to the original HAL. Without an
+                // inbound scope nothing was recovered, so the original HAL path
+                // stays in place instead of failing the call.
+                return if scoped_uid.is_none() { Ok(false) } else { Err(libc::EINVAL) };
             }
         };
     let uid = match scoped_uid {

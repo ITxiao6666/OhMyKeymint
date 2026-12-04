@@ -1439,7 +1439,11 @@ using keys.
 #### `get_key_entry`
 
 Controls retrieval of an existing key entry, including its metadata and the
-handle used for later key operations.
+handle used for later key operations. When OMK has no entry for the requested
+alias it keeps the reply Keystore2 produced, so an alias that belongs to System
+still resolves to the System entry instead of an OMK `KEY_NOT_FOUND`. The
+`update_subcomponent`, `delete_key`, `grant` and `ungrant` switches keep the
+System reply the same way.
 
 #### `update_subcomponent`
 

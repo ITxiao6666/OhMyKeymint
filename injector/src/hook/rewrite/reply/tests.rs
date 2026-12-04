@@ -9,6 +9,23 @@ use crate::android::system::keystore2::Domain::Domain;
 use crate::hook::rewrite::tests::*;
 
 #[test]
+fn only_key_not_found_keeps_the_system_reply() {
+    // The OMK daemon reports "alias not in my database" as keystore2's
+    // KEY_NOT_FOUND, usually wrapped in context; the System reply must stand.
+    let not_found =
+        anyhow::Error::new(Status::new_service_specific_error(ResponseCode::KEY_NOT_FOUND.0, None))
+            .context("while trying to load key info");
+    assert!(unowned_alias(&not_found));
+
+    let other =
+        anyhow::Error::new(Status::new_service_specific_error(ResponseCode::SYSTEM_ERROR.0, None));
+    assert!(!unowned_alias(&other));
+
+    let transport = anyhow::anyhow!("channel closed");
+    assert!(!unowned_alias(&transport));
+}
+
+#[test]
 fn generation_delay_precedes_key_publication_and_preserves_metadata() {
     use crate::android::hardware::security::keymint::KeyParameterValue::KeyParameterValue;
 

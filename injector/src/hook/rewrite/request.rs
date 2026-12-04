@@ -426,40 +426,65 @@ unsafe fn handle_keystore_transaction(
 
         // Only a caller the filter already allowed can reach OMK, and only then does the owning
         // backend of a grant descriptor matter.
-        let route = match route {
+        let mut route = match route {
             RouteTarget::Omk => {
                 route_grant_descriptor(&request, &caller).unwrap_or(RouteTarget::Omk)
             }
             RouteTarget::System => RouteTarget::System,
         };
 
-        let mut precomputed_service_reply = if route == RouteTarget::Omk
+        // A keystore alias belongs to the backend that created the key. OMK answers
+        // only the aliases in its own database, so an alias it never created keeps
+        // the System call: blocking that call and answering KEY_NOT_FOUND instead
+        // would replace a working System key with an error the caller cannot use.
+        let mut precomputed_service_reply = None;
+        if route == RouteTarget::Omk
             && matches!(
                 method,
                 ServiceMethod::UpdateSubcomponent
                     | ServiceMethod::Grant
                     | ServiceMethod::Ungrant
                     | ServiceMethod::DeleteKey
-            ) {
-            block_system_request(tr);
-            Some(precompute_omk_service_mutator_reply(&request, &caller))
+            )
+        {
+            let reply = precompute_omk_service_mutator_reply(&request, &caller);
+            if matches!(&reply, PrecomputedServiceReply::Error(status) if is_unowned_alias_status(status))
+            {
+                debug!(
+                    "event=route method={:?} uid={} pid={} reason=omk_alias_absent; keeping the System call",
+                    method, caller.uid, caller.pid
+                );
+                route = RouteTarget::System;
+            } else {
+                block_system_request(tr);
+                precomputed_service_reply = Some(reply);
+            }
         } else if route == RouteTarget::Omk
             && expects_reply
             && method != ServiceMethod::GetSecurityLevel
         {
-            block_system_request(tr);
-            let reply = match build_omk_service_reply(&request, &caller) {
-                Ok(Some(reply)) => reply,
-                Ok(None) => synthetic_fallback_reply(),
+            match build_omk_service_reply(&request, &caller) {
+                Ok(Some(reply)) => {
+                    block_system_request(tr);
+                    precomputed_service_reply =
+                        Some(PrecomputedServiceReply::Serialized(Box::new(Some(reply))));
+                }
+                Ok(None) => {
+                    debug!(
+                        "event=route method={:?} uid={} pid={} reason=omk_alias_absent; keeping the System call",
+                        method, caller.uid, caller.pid
+                    );
+                    route = RouteTarget::System;
+                }
                 Err(error) => {
                     warn!("event=reply failed to precompute OMK service reply: {error:#}");
-                    synthetic_fallback_reply()
+                    block_system_request(tr);
+                    precomputed_service_reply = Some(PrecomputedServiceReply::Serialized(
+                        Box::new(Some(synthetic_fallback_reply())),
+                    ));
                 }
-            };
-            Some(PrecomputedServiceReply::Serialized(Box::new(Some(reply))))
-        } else {
-            None
-        };
+            }
+        }
         let request_rewritten = precomputed_service_reply.is_some();
 
         info!(
@@ -714,6 +739,15 @@ unsafe fn handle_omk_one_way_operation_request(
     }
     block_system_request(tr);
     true
+}
+
+/// Whether a precomputed OMK reply means "this alias is not OMK's".
+///
+/// Such a request keeps its System call, so the key the application created
+/// before takeover stays reachable instead of turning into an OMK error.
+fn is_unowned_alias_status(status: &Status) -> bool {
+    status.exception_code() == ExceptionCode::ServiceSpecific
+        && status.service_specific_error() == ResponseCode::KEY_NOT_FOUND.0
 }
 
 fn block_system_request(tr: &mut binder_transaction_data) {
