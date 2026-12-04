@@ -30,7 +30,7 @@ def main() -> None:
         "version": version,
         "versionCode": args.version_code,
         "zipUrl": assets[0]["browser_download_url"],
-        "changelog": "https://raw.githubusercontent.com/ITxiao6666/OhMyKeymint/changelog/changelog.md",
+        "changelog": "https://raw.githubusercontent.com/ITxiao6666/CustomMyKeymint/changelog/changelog.md",
     }
     # Explicit bytes avoid Windows locale encoding and newline conversion. Never
     # pipe non-ASCII metadata through subprocess text mode without UTF-8 encoding.

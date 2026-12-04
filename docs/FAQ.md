@@ -505,7 +505,9 @@ grant that OMK never created keeps the System answer, so a key the app made
 before takeover stays usable through System; a key that OMK created is not
 available after the app is routed back to System. Either way an app that already
 set itself up can still report a missing key, fail to decrypt data, or ask to
-register again.
+register again. Keeping the System answer for aliases OMK never created is a
+deliberate compatibility choice for keys made before takeover; it is not a bug
+report candidate on its own.
 
 Choose the app's routing before signing in or setting it up, then keep that
 choice stable. If it has already changed, use the app's own sign-out, reset, or

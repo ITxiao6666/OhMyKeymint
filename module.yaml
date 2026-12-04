@@ -5,8 +5,8 @@ name: Oh My Keymint
 summary: Custom keystore implementation for Android Keystore Spoofer
 description: README.md
 license: custom
-homepage: https://github.com/ITxiao6666/OhMyKeymint
-support: https://github.com/ITxiao6666/OhMyKeymint/issues
+homepage: https://github.com/ITxiao6666/CustomMyKeymint
+support: https://github.com/ITxiao6666/CustomMyKeymint/issues
 tags: [system, cryptography, attestation, keystore, keymint, integrity]
 metamodule: false
 

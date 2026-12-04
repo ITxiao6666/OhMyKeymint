@@ -47,11 +47,19 @@
   created a key, `KeyDescriptor`, `KEY_ID`, alias, wrapping key, or attestation key.
 - Per-method intercept settings are authoritative. When interception for a method is disabled, pass
   the request to System unchanged even for a caller allowed by `scoop`
-- Do not support key or descriptor continuity between System and OMK. Pass old, externally
-  supplied, and System-created descriptors to the selected backend unchanged; an OMK business
-  error for a descriptor the ownership probe confirmed as OMK-owned is authoritative. A `GRANT`
-  descriptor OMK does not own is routed to System before dispatch; never turn an OMK
-  `KEY_NOT_FOUND` into a successful System reply.
+- Do not migrate or copy key material between System and OMK. Pass old, externally supplied, and
+  System-created descriptors to the selected backend unchanged; an OMK business error for a
+  descriptor the ownership probe confirmed as OMK-owned is authoritative.
+- An alias-addressed service call (`get_key_entry`, `update_subcomponent`, `delete_key`, `grant`,
+  `ungrant`) whose only OMK answer is `KEY_NOT_FOUND` deliberately keeps its System call and the
+  reply Keystore2 already produced. Keys an app created before takeover therefore stay reachable
+  instead of turning into an error the app cannot interpret (issue #28: MyLink, BOCHK, Octopus
+  crashed on `AEADBadTagException`/`InvalidKeyException`). The fallback is a compatibility
+  trade-off: the resulting reply carries the real security-level handle, so a caller with Binder
+  access can compare it against the synthetic one. Keep the fallback confined to this exact
+  condition -- an OMK `KEY_NOT_FOUND` for one of the five alias-addressed methods -- and never
+  extend it to other methods, transport failures, or OMK-owned descriptors.
+- A `GRANT` descriptor OMK does not own is routed to System before dispatch.
 - Return OMK business errors as-is. Reachable transport, boundary, or injector failures that are
   not OMK-unavailable must not fall back to a successful system reply; normalize them to the
   existing AOSP-compatible error path, such as `SYSTEM_ERROR` where applicable.

@@ -8,7 +8,7 @@
 
 需要 **Android 12 及以上**，以及 KernelSU 或 Magisk。
 
-1. 从本仓库的 [Releases](https://github.com/ITxiao6666/OhMyKeymint/releases) 下载并安装模块。
+1. 从本仓库的 [Releases](https://github.com/ITxiao6666/CustomMyKeymint/releases) 下载并安装模块。
 2. 打开 WebUI，选择需要使用 OMK 的应用，按需导入 Keybox。
 3. 高级设置及生效条件请参阅[配置指南](docs/CONFIGURATION.md)。
 
