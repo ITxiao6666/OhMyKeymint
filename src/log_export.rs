@@ -107,7 +107,7 @@ fn read_tail(path: &Path, size: u64, limit: u64) -> Result<(Vec<u8>, Option<u64>
 
 fn manifest(now: u64, entries: &[ArchiveEntry], skipped: &[&str]) -> Vec<u8> {
     let mut text = String::new();
-    text.push_str("OhMyKeymint log export\n");
+    text.push_str("CustomMyKeymint log export\n");
     text.push_str(&format!("generated: {}\n", iso8601(now)));
     text.push_str(&format!("package-version: {}\n", env!("CARGO_PKG_VERSION")));
     for (label, property) in [

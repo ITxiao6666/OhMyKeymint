@@ -1,6 +1,6 @@
 # AI-Assisted Contributions Policy
 
-OhMyKeymint permits responsible use of AI coding assistants, but the project
+CustomMyKeymint permits responsible use of AI coding assistants, but the project
 evaluates the human contributor, not the tool. Trust depends on a real person
 in the author and `Signed-off-by` chain who understands, can defend, and accepts
 full responsibility for every submitted change. AI-generated content must meet

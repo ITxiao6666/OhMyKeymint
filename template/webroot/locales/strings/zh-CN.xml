@@ -168,7 +168,7 @@
 <string name="app_pull_release">松开刷新</string>
 <string name="app_pull_refreshing">正在刷新…</string>
     <string name="app_omk_scope_title">添加到 OMK</string>
-    <string name="app_omk_scope_desc">将该应用支持的 Keystore 请求路由到 Oh My Keymint。</string>
+    <string name="app_omk_scope_desc">将该应用支持的 Keystore 请求路由到 CustomMyKeymint。</string>
     <string name="app_action_start">启动</string>
     <string name="app_action_force_stop">强制停止</string>
     <string name="app_action_restart">重新启动</string>

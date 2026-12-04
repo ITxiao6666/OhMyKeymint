@@ -1,5 +1,5 @@
 [package]
-name = "OhMyKeymint"
+name = "CustomMyKeymint"
 version = "1.4.6"
 edition = "2021"
 license-file = "LICENSE.md"

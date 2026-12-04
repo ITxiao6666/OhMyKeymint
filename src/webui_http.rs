@@ -51,7 +51,7 @@ where
             .timeout_connect(Some(policy.connect_timeout))
             .timeout_global(Some(remaining))
             .build()
-            .header("User-Agent", concat!("OhMyKeymint/", env!("CARGO_PKG_VERSION")))
+            .header("User-Agent", concat!("CustomMyKeymint/", env!("CARGO_PKG_VERSION")))
             .header("Accept-Encoding", "identity")
             .call()
             .with_context(|| format!("failed to download the {}", policy.resource))?;

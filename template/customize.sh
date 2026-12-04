@@ -1,7 +1,7 @@
 # shellcheck disable=SC2034
 SKIPUNZIP=1
 
-SONAME="Oh My Keymint"
+SONAME="CustomMyKeymint"
 SUPPORTED_ABIS="arm64 x64"
 MIN_SDK=29
 
@@ -11,7 +11,7 @@ if [ "$BOOTMODE" ] && [ "$KSU" ]; then
   if [ "$(which magisk)" ]; then
     ui_print "*********************************************************"
     ui_print "! Multiple root implementation is NOT supported!"
-    ui_print "! Please uninstall Magisk before installing Oh My Keymint"
+    ui_print "! Please uninstall Magisk before installing CustomMyKeymint"
     abort    "*********************************************************"
   fi
 elif [ "$BOOTMODE" ] && [ "$MAGISK_VER_CODE" ]; then

@@ -1,4 +1,4 @@
-# OhMyKeymint Agent Guide
+# CustomMyKeymint Agent Guide
 
 ## Project Boundaries
 

@@ -1,6 +1,6 @@
 # Configuration Guide
 
-OhMyKeymint (OMK) uses two core configuration files:
+CustomMyKeymint (OMK) uses two core configuration files:
 
 - `/data/misc/keystore/omk/config.toml` controls the KeyMint service, the
   identity it reports, and the secrets used for OMK-created keys.
@@ -141,9 +141,9 @@ validation and upgrade rules for existing keys.
 The module includes a WebUI for selecting packages in `scoop`, installing a
 local keybox, managing global Android security patch levels, applying a Pixel
 PIF fingerprint through OMK's own Zygisk payload, and issuing a local RKP
-Keybox. Open it from the Oh My Keymint module page in
+Keybox. Open it from the CustomMyKeymint module page in
 KernelSU. With Magisk, open an installed KSUWebUIStandalone or WebUI X host and
-select Oh My Keymint; the module does not install either host.
+select CustomMyKeymint; the module does not install either host.
 
 The WebUI has Home, Tools, and Settings pages. Each page opens with a MIUIX
 large title that fades into the top app bar's small title over the first 48 px
@@ -358,7 +358,7 @@ configuration update succeed; a failed restore retains it for another attempt.
 The two properties are global Android runtime state for the current boot, so
 every process that reads them can observe the synchronized or restored values.
 
-When Oh My Keymint is uninstalled from KernelSU, the bundled uninstaller removes
+When CustomMyKeymint is uninstalled from KernelSU, the bundled uninstaller removes
 exactly `/data/adb/omk` and `/data/misc/keystore/omk`. This includes the active
 configuration, keybox, logs, and OMK-created key data and cannot be undone. A
 module disable does not remove these directories; reboot after an uninstall.

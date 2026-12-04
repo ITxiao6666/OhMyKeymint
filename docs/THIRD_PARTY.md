@@ -4,10 +4,10 @@
 
 The embedded WebUI is built with the Vue 3 components from
 [YuKongA/miuix-vue](https://github.com/YuKongA/miuix-vue), version `0.1.1`.
-The library is licensed under the Apache License 2.0. Oh My Keymint uses its
+The library is licensed under the Apache License 2.0. CustomMyKeymint uses its
 navigation bar, top app bar, cards, preferences, sheets, dialogs, progress
 indicators, and icons; application behavior and native bridge calls remain in
-the Oh My Keymint source.
+the CustomMyKeymint source.
 
 ## Monet color generation
 
@@ -22,7 +22,7 @@ System seed selection and the accent choices follow
 
 ## Tricky Addon - Update Target List
 
-The embedded Oh My Keymint WebUI contains adapted source from
+The embedded CustomMyKeymint WebUI contains adapted source from
 [KOWX712/Tricky-Addon-Update-Target-List](https://github.com/KOWX712/Tricky-Addon-Update-Target-List)
 at commit
 [`cf167849aaa7696972a3c7826ec94294e9e47fce`](https://github.com/KOWX712/Tricky-Addon-Update-Target-List/commit/cf167849aaa7696972a3c7826ec94294e9e47fce).
@@ -34,7 +34,7 @@ The adapted source supplies the offline package-selection portion of the Oh My
 Keymint WebUI. It reads and replaces the OMK `scoop` list through the native
 `inject` helper. That adapted portion does not provide network access, module
 self-update, property modification, trust editing, or automatic WebUI-host
-installation. Oh My Keymint separately provides a keybox action that validates
+installation. CustomMyKeymint separately provides a keybox action that validates
 and atomically installs a local XML file. Its security-patch action downloads
 Google's official Android Security Bulletin, updates the four `[trust]`
 patch-level fields, applies the selected date to both runtime security-patch
@@ -49,7 +49,7 @@ Build-variable contract from
 [TrickyStore](https://github.com/5ec1cff/TrickyStore/tree/master#build-vars-spoofing).
 The field contract was checked against TrickyStore commit
 [`3a515c5fe1ce4c94d5424305afe2eaf4812a635d`](https://github.com/5ec1cff/TrickyStore/commit/3a515c5fe1ce4c94d5424305afe2eaf4812a635d).
-No TrickyStore code or binary is included in or required by Oh My Keymint.
+No TrickyStore code or binary is included in or required by CustomMyKeymint.
 
 Pixel model names and PIF profile values are downloaded at runtime from the
 `bot` branch of
@@ -57,7 +57,7 @@ Pixel model names and PIF profile values are downloaded at runtime from the
 feed format, launch-SDK contract, and native property-area behavior follow
 [`v4.9-inject-s`](https://github.com/KOWX712/PlayIntegrityFix/releases/tag/v4.9-inject-s),
 commit [`9ad24d23ccbb24ff5acde6d77905dee9711b14ca`](https://github.com/KOWX712/PlayIntegrityFix/commit/9ad24d23ccbb24ff5acde6d77905dee9711b14ca).
-That project is licensed under GPL-3.0. Oh My Keymint does not copy or execute
+That project is licensed under GPL-3.0. CustomMyKeymint does not copy or execute
 its WebUI or Autopif implementation; it independently validates the generated
 `device_list.json` and `device_prop/*.prop` data protocol before rendering the
 OMK PIF profile. Its Rust process-private property-area implementation adapts
@@ -105,7 +105,7 @@ keys or device identifiers.
 The WebUI information architecture was checked against
 [dpejoh/specter](https://github.com/dpejoh/specter) commit
 [`829c4fa95ab5a08e4cd7e18dd686e73896d90a24`](https://github.com/dpejoh/specter/commit/829c4fa95ab5a08e4cd7e18dd686e73896d90a24).
-That project is licensed under GPL-3.0. Oh My Keymint does not include or run
+That project is licensed under GPL-3.0. CustomMyKeymint does not include or run
 Specter's WebUI or shell scripts. Its WebUI and Rust implementation are
 independent.
 

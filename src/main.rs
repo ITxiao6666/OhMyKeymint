@@ -1082,7 +1082,7 @@ fn run() -> Result<()> {
     let level = config_file.main.log_level.trim().parse().unwrap_or(LevelFilter::Debug);
     log::set_max_level(level);
 
-    info!("starting OhMyKeymint");
+    info!("starting CustomMyKeymint");
 
     if let Err(error) = security_patch::prepare_startup(&config_file, &security_patch_lock) {
         warn!("failed to prepare synchronized security-patch properties; continuing startup: {error:#}");

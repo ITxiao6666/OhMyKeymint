@@ -193,7 +193,7 @@ const identityRows = computed(() => [
 
 <template>
   <section class="app-page home-page" aria-labelledby="home-title">
-    <MiuixTopAppBar title="Oh My Keymint">
+    <MiuixTopAppBar title="CustomMyKeymint">
       <template #actions>
         <MiuixIconButton
           :disabled="diagnosticsStatus === 'loading'"
@@ -210,7 +210,7 @@ const identityRows = computed(() => [
         </MiuixIconButton>
       </template>
     </MiuixTopAppBar>
-    <h1 id="home-title" class="page-large-title">Oh My Keymint</h1>
+    <h1 id="home-title" class="page-large-title">CustomMyKeymint</h1>
 
     <MiuixCard class="status-hero" :data-tone="heroState.tone" press-feedback="none">
       <div class="status-hero__text" role="status" aria-live="polite">

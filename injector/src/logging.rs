@@ -27,7 +27,7 @@ fn init_logger_inner(configured_level: LevelFilter) -> Result<()> {
     let android_logger = android_logger::AndroidLogger::new(
         android_logger::Config::default()
             .with_max_level(LevelFilter::Trace)
-            .with_tag("OhMyKeymint"),
+            .with_tag("CustomMyKeymint"),
     );
     let log4rs = log4rs::Logger::new(config);
 

@@ -1,6 +1,6 @@
 # Frequently Asked Questions
 
-This page is for people who use OhMyKeymint (OMK) without needing to
+This page is for people who use CustomMyKeymint (OMK) without needing to
 understand Android internals. It describes the current behavior. If a setting
 is not explained here, leave it at its default value. See the
 [Configuration Guide](CONFIGURATION.md) for complete annotated examples and a
@@ -8,7 +8,7 @@ separate explanation of every field.
 
 ## What OMK does
 
-### What is OhMyKeymint?
+### What is CustomMyKeymint?
 
 Android has a secure key service that apps use to create keys and check device
 information. OMK provides an alternative version of that service for the apps
@@ -103,7 +103,7 @@ Disable it in the root manager when you need to keep OMK's persistent data.
 Keys created through OMK are not converted into normal System keys, so some
 selected apps may ask you to sign in or register again after OMK is disabled.
 
-When **Oh My Keymint is uninstalled from KernelSU**, its uninstaller removes
+When **CustomMyKeymint is uninstalled from KernelSU**, its uninstaller removes
 exactly `/data/adb/omk` and `/data/misc/keystore/omk` before the module directory
 is deleted. This permanently removes OMK configuration, logs, keybox data, and
 OMK-created keys; affected apps may need to be registered or signed in again.
@@ -113,7 +113,7 @@ Reboot after the uninstall. Disabling the module does not run this cleanup.
 
 ### How do I open the WebUI?
 
-In KernelSU, open Oh My Keymint from the module list and select its WebUI.
+In KernelSU, open CustomMyKeymint from the module list and select its WebUI.
 
 In Magisk, open an installed KSUWebUIStandalone or WebUI X host and select Oh
 My Keymint. Install one of those WebUI hosts separately if neither is present.
@@ -361,7 +361,7 @@ property hook does not establish a passing Play Integrity verdict.
 A general Play Integrity checker application is not one of the target
 processes. Its own `Build.FINGERPRINT` display can therefore remain the device
 value even when the Google Play services process receives the selected profile
-or the optional store Build spoofing is active. Check the `OhMyKeymint-PIF` log entries for the target process
+or the optional store Build spoofing is active. Check the `CustomMyKeymint-PIF` log entries for the target process
 and hook status when diagnosing the integration; a payload or Zygisk Next change
 also requires a reboot before new app processes can load it.
 
@@ -705,7 +705,7 @@ level requires a keymint restart. OMK rotates the logs; all four files together
 are limited to about 16 MB in normal operation.
 
 For a report, note the exact reproduction time and also collect
-`logcat -d -s OhMyKeymint` from the same attempt.
+`logcat -d -s CustomMyKeymint` from the same attempt.
 
 ### What should I include in a bug report?
 

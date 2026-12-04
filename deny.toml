@@ -1,4 +1,4 @@
-[graph]
+﻿[graph]
 targets = ["aarch64-linux-android"]
 exclude-dev = false
 
@@ -31,7 +31,7 @@ allow = [
 ignore = false
 
 [[licenses.exceptions]]
-crate = "OhMyKeymint"
+crate = "CustomMyKeymint"
 allow = ["LicenseRef-GLA-4.0-or-later"]
 
 [[licenses.exceptions]]
@@ -57,7 +57,7 @@ crate = "webpki-roots"
 allow = ["CDLA-Permissive-2.0"]
 
 [[licenses.clarify]]
-crate = "OhMyKeymint"
+crate = "CustomMyKeymint"
 expression = "LicenseRef-GLA-4.0-or-later"
 license-files = [
     { path = "LICENSE.md", hash = 0x7118255b },

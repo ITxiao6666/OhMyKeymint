@@ -155,7 +155,7 @@ const groups = computed<{ title: string, rows: ToolRow[] }[]>(() => [
         event: 'installKeybox',
         icon: Replace,
         title: tr('menu_replace_keybox', 'Change Keybox'),
-        summary: tr('tools_keybox_desc', 'Choose a Keybox.xml file and install it for Oh My Keymint.'),
+        summary: tr('tools_keybox_desc', 'Choose a Keybox.xml file and install it for CustomMyKeymint.'),
       },
       {
         key: 'rkp',

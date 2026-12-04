@@ -258,7 +258,7 @@ impl<'a> Password<'a> {
         hkdf_expand(out_len, &prk, &info)
     }
 
-    /// Reproduce the accidental KDF used by older OhMyKeymint builds.
+    /// Reproduce the accidental KDF used by older CustomMyKeymint builds.
     #[doc(hidden)]
     pub fn derive_key_omk_legacy(&self, salt: &[u8], out_len: usize) -> Result<ZVec, Error> {
         let prk = omk_legacy_kdf_extract(self.get_key(), salt)?;
@@ -325,7 +325,7 @@ pub fn hkdf_expand(out_len: usize, prk: &[u8], info: &[u8]) -> Result<ZVec, Erro
     Ok(buf)
 }
 
-/// Reproduce the accidental PBKDF2-based extract used by older OhMyKeymint builds.
+/// Reproduce the accidental PBKDF2-based extract used by older CustomMyKeymint builds.
 #[doc(hidden)]
 pub fn omk_legacy_kdf_extract(secret: &[u8], salt: &[u8]) -> Result<ZVec, Error> {
     let max_size: usize = EVP_MAX_MD_SIZE.try_into().unwrap();
@@ -335,7 +335,7 @@ pub fn omk_legacy_kdf_extract(secret: &[u8], salt: &[u8]) -> Result<ZVec, Error>
     Ok(buf)
 }
 
-/// Reproduce the accidental PBKDF2-based expand used by older OhMyKeymint builds.
+/// Reproduce the accidental PBKDF2-based expand used by older CustomMyKeymint builds.
 #[doc(hidden)]
 pub fn omk_legacy_kdf_expand(out_len: usize, prk: &[u8], info: &[u8]) -> Result<ZVec, Error> {
     let mut buf = ZVec::new(out_len)?;

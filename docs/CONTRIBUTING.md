@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for improving OhMyKeymint. Before submitting a change, read the
+Thank you for improving CustomMyKeymint. Before submitting a change, read the
 [FAQ](FAQ.md), search the existing
 [issues](https://github.com/qwq233/OhMyKeymint/issues), and follow the technical
 invariants in [AGENTS.md](../AGENTS.md). Discuss substantial features or behavior
@@ -122,7 +122,7 @@ python scripts/setup_cargo_config.py --ndk-root <ANDROID_NDK_ROOT> --api-level 2
 python build.py --debug
 ```
 
-Release packages use the identity order `OhMyKeymint-<version>-<commit count>-<short commit hash>-release.zip` for the default arm64 build; the packaged `module.prop` shows the same identity in parentheses. A `-dirty` suffix is included when the source worktree has uncommitted changes.
+Release packages use the identity order `CustomMyKeymint-<version>-<commit count>-<short commit hash>-release.zip` for the default arm64 build; the packaged `module.prop` shows the same identity in parentheses. A `-dirty` suffix is included when the source worktree has uncommitted changes.
 
 Module archives use standard ZIP Deflate at compression level 9 and retain
 per-file SHA-256 verification. Native release binaries keep speed-oriented

@@ -1691,7 +1691,7 @@ fn apply_build_fields(
 }
 
 fn log_android(message: &str) {
-    let tag = c"OhMyKeymint-PIF";
+    let tag = c"CustomMyKeymint-PIF";
     let Ok(message) = std::ffi::CString::new(message) else {
         return;
     };

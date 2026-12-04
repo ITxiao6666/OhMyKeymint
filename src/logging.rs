@@ -19,7 +19,7 @@ pub fn init_logger() {
 fn init_logger_inner() -> Result<()> {
     let config = android_logger::Config::default()
         .with_max_level(LevelFilter::Trace)
-        .with_tag("OhMyKeymint");
+        .with_tag("CustomMyKeymint");
 
     let android_logger = android_logger::AndroidLogger::new(config);
 

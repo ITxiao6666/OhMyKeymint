@@ -168,7 +168,7 @@
 <string name="app_pull_release">Release to refresh</string>
 <string name="app_pull_refreshing">Refreshing…</string>
     <string name="app_omk_scope_title">Add to OMK</string>
-    <string name="app_omk_scope_desc">Route supported Keystore requests from this app through Oh My Keymint.</string>
+    <string name="app_omk_scope_desc">Route supported Keystore requests from this app through CustomMyKeymint.</string>
     <string name="app_action_start">Start</string>
     <string name="app_action_force_stop">Force stop</string>
     <string name="app_action_restart">Restart</string>

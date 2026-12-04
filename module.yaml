@@ -22,4 +22,4 @@ compatibility:
     - arm64-v8a
 
 release:
-  assetPattern: "OhMyKeymint-*-release.zip"
+  assetPattern: "CustomMyKeymint-*-release.zip"

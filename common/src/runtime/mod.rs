@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Runtime helpers shared by OhMyKeymint binaries.
+//! Runtime helpers shared by CustomMyKeymint binaries.
 
 pub mod file_watch;
 pub mod fs;
