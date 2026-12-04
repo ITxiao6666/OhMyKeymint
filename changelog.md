@@ -1,5 +1,6 @@
-修复 SOTER 在重启后首次扫描时未接管本地身份的问题。
+修复接管已在系统侧建立 Keystore 数据的应用后无法打开的问题（#28）。
 
-- 开机后主动拉起 SOTER host（deviceidle 白名单 + start-service，必要时经 su 域），客户端首次调用前 payload 已注入。
-- 未注入完成前使用更短的轮询间隔，注入完成后恢复常态，避免常驻开销。
-- Binder 线程首个无 scope 事务中的 hasAsk/hasAuth 查询按请求携带的调用方 uid 本地应答，其余事务仍走原厂 HAL。
+- 按别名定位的请求（`get_key_entry` / `update_subcomponent` / `delete_key` / `grant` / `ungrant`）在拦截前先判定归属：OMK 没有该别名时不再阻断系统调用，改为保留 keystore2 的应答。接管前创建的系统密钥因此仍然可用，接管后新建的密钥仍由 OMK 提供。
+- 无 scope 的 SOTER 查询恢复在解析失败时保留原 HAL 路径，不再把畸形缓冲变成 EINVAL。
+
+已在 OnePlus（Android 15）上用 MyLink / 中银香港 / 八達通 验证：接管后三款应用均能通过 Application.onCreate，修复前 MyLink 报 AEADBadTagException、八達通报 UnrecoverableKeyException。已存在损坏现场的应用仍需用自身流程重置数据。
