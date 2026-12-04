@@ -648,6 +648,15 @@ verification; tokens mirrored after System ingestion use a separate path.
 Set the switch explicitly to `false` when System KeyMint can verify the
 device's tokens, to retain that verification boundary for direct calls.
 
+### Why does an app fail with `Key not found … Trying to get an attestation key`?
+
+An app that supplies its own attestation key can only use one the answering
+backend created. When the app was routed to OMK after it had already made that
+key through System, OMK cannot sign with it and the key generation fails. Recreate
+the app's attestation key — usually by clearing the app's key material or
+reinstalling it — and the next attempt creates one under OMK. Ordinary app keys
+are unaffected: a lookup for an alias OMK never created keeps the System answer.
+
 ### Why do logs show `KEY_NOT_FOUND`, RSA errors, or repeated failures?
 
 A missing key is an expected error when an app asks for a key that was deleted
