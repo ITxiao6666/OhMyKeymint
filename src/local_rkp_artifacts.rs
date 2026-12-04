@@ -183,6 +183,17 @@ pub fn list_json() -> Result<String> {
     serde_json::to_string(&List { artifacts }).context("encode RKP result list")
 }
 
+/// Delete one staged result. The installed Keybox is not touched.
+pub fn remove(id: &str) -> Result<()> {
+    require_root()?;
+    let (file, directory) = open_result(id)?;
+    drop(file);
+    fs::remove_file(directory.join("keybox.xml")).context("delete RKP result file")?;
+    fs::remove_dir(&directory).context("delete RKP result directory")?;
+    File::open(ROOT)?.sync_all()?;
+    Ok(())
+}
+
 pub fn import(id: &str) -> Result<()> {
     require_root()?;
     let (file, _) = open_result(id)?;

@@ -299,6 +299,15 @@
     <string name="rkp_issue_confirm">我已了解风险，签发一次</string>
     <string name="rkp_issue_running">正在请求签发，请保持页面打开，不要重复发起。</string>
     <string name="rkp_issue_completed">RKP材料已暂存本地，请先审核证书元数据再导入。</string>
+    <string name="rkp_section_protocol">接口</string>
+    <string name="rkp_section_signing">签名请求</string>
+    <string name="rkp_section_issued">已签发证书</string>
+    <string name="rkp_remove_button">删除</string>
+    <string name="rkp_remove_confirm_title">删除已签发的证书？</string>
+    <string name="rkp_remove_warning">只会删除本机暂存的结果，当前已安装的 Keybox 不受影响。</string>
+    <string name="rkp_remove_confirm">删除</string>
+    <string name="rkp_remove_running">正在删除…</string>
+    <string name="rkp_remove_completed">已删除签发的证书</string>
     <string name="rkp_import_button">导入</string>
     <string name="rkp_import_confirm_title">确认替换Keybox</string>
     <string name="rkp_import_warning">导入会替换OMK当前使用的Keybox，可能导致基于旧Keybox生成的应用密钥失效。请先审核证书链，再确认替换。此操作不会运行“修复RKP”的原厂工具。</string>

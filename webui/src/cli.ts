@@ -626,6 +626,18 @@ export class Cli {
     if (output !== 'rkp_imported') throw new Error('OMK returned an unexpected RKP import result')
   }
 
+  async removeIssuedRkpKeybox(id: string): Promise<void> {
+    if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid issued RKP item ID')
+    const { keymint } = await this.#getHelperPaths()
+    const output = await this.#run(
+      keymint,
+      ['--webui-rkp-remove', id, '--confirm-remove'],
+      256,
+      90_000,
+    )
+    if (output !== 'rkp_removed') throw new Error('OMK returned an unexpected RKP removal result')
+  }
+
   async getAppPatchLevels(): Promise<AppPatchProfiles> {
     const { keymint } = await this.#getHelperPaths()
     const output = await this.#run(keymint, ['--webui-get-app-patch-levels'], MAX_APP_PATCH_LEVELS_JSON_BYTES)

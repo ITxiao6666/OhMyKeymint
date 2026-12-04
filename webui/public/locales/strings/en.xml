@@ -299,6 +299,15 @@
     <string name="rkp_issue_confirm">I understand; issue once</string>
     <string name="rkp_issue_running">Request in progress. Keep this page open; do not start another issuance.</string>
     <string name="rkp_issue_completed">RKP material was staged locally. Review its certificate metadata before importing.</string>
+    <string name="rkp_section_protocol">Interface</string>
+    <string name="rkp_section_signing">Signing request</string>
+    <string name="rkp_section_issued">Issued certificates</string>
+    <string name="rkp_remove_button">Delete</string>
+    <string name="rkp_remove_confirm_title">Delete issued certificate?</string>
+    <string name="rkp_remove_warning">Only this device's staged result is deleted; the installed Keybox stays unchanged.</string>
+    <string name="rkp_remove_confirm">Delete</string>
+    <string name="rkp_remove_running">Deleting…</string>
+    <string name="rkp_remove_completed">Issued certificate deleted</string>
     <string name="rkp_import_button">Import</string>
     <string name="rkp_import_confirm_title">Confirm Keybox replacement</string>
     <string name="rkp_import_warning">Importing replaces OMK's active Keybox and may invalidate application keys generated with the previous Keybox. Review the certificate chain before continuing. This does not run the vendor RKP repair tool.</string>

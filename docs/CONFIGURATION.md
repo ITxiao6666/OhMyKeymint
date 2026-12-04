@@ -1701,9 +1701,10 @@ removed after the request. Opening the list creates no state and returns only
 an opaque ID, Unix creation timestamp and certificate subjects, never XML,
 private keys, CSR contents or device identifiers.
 
-Issuance does not change the active Keybox. **Import** requires another
-confirmation, revalidates the stored chain, and uses the existing local
-Keybox installation path. Its replacement/hot-reload and existing-key
+Issuance does not change the active Keybox. **Delete** removes one staged
+result directory by ID after a confirmation and never touches the installed
+Keybox. **Import** requires another confirmation, revalidates the stored chain,
+and uses the existing local Keybox installation path. Its replacement/hot-reload and existing-key
 semantics are the same as ordinary local import. Expired results can still be
 listed, but cannot be imported. Importing a local result does not change other services
 or ordinary OMK package-routing settings.

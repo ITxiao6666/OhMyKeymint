@@ -922,6 +922,15 @@ fn handle_local_rkp_command(
             }
             local_rkp_artifacts::import(&id).map(|()| "rkp_imported".into())
         }
+        "--webui-rkp-remove" => {
+            let Some(id) = args.next() else {
+                return Some(Err("RKP removal requires an artifact ID".into()));
+            };
+            if args.next().as_deref() != Some("--confirm-remove") || args.next().is_some() {
+                return Some(Err("RKP removal requires --confirm-remove".into()));
+            }
+            local_rkp_artifacts::remove(&id).map(|()| "rkp_removed".into())
+        }
         "--rkp-native-worker" => {
             let Some(directory) = args.next() else {
                 return Some(Err("RKP worker requires its exchange directory".into()));
@@ -1200,6 +1209,9 @@ mod tests {
             vec!["--webui-rkp-import"],
             vec!["--webui-rkp-import", "a"],
             vec!["--webui-rkp-import", "a", "--confirm-replace", "extra"],
+            vec!["--webui-rkp-remove"],
+            vec!["--webui-rkp-remove", "a"],
+            vec!["--webui-rkp-remove", "a", "--confirm-remove", "extra"],
             vec!["--rkp-native-worker"],
             vec!["--rkp-native-worker", "/tmp", "extra"],
         ] {
