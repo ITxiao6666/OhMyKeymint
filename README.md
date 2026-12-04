@@ -1,4 +1,4 @@
-# Oh My Keymint（第三方版本）
+# Custom My Keymint（第三方版本）
 
 > 本仓库是基于 [qwq233/OhMyKeymint](https://github.com/qwq233/OhMyKeymint) 修改的第三方版本，**不是官方版本，也不代表上游维护者**。本版本的问题请反馈至[本仓库](https://github.com/ITxiao6666/OhMyKeymint/issues)。
 
