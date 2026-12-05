@@ -54,6 +54,54 @@ if [ -f "$TARGET_INJECTOR_CONFIG" ]; then
   chown 1017:1017 "$TARGET_INJECTOR_CONFIG"
 fi
 
+# Shared by the two reapply_*_early functions below: locate a working
+# resetprop (KernelSU / Magisk / APatch), and a way to write through it.
+find_resetprop() {
+  RESETPROP_MODE=direct
+  RESETPROP_BIN=
+  for candidate in /data/adb/ksu/bin/resetprop /data/adb/magisk/resetprop /data/adb/ap/bin/resetprop; do
+    if [ -x "$candidate" ]; then
+      RESETPROP_BIN=$candidate
+      break
+    fi
+  done
+  if [ -z "$RESETPROP_BIN" ] && [ -x /data/adb/ksud ]; then
+    RESETPROP_BIN=/data/adb/ksud
+    RESETPROP_MODE=ksud
+  elif [ -z "$RESETPROP_BIN" ] && [ -x /data/adb/apd ]; then
+    RESETPROP_BIN=/data/adb/apd
+    RESETPROP_MODE=apd
+  fi
+  if [ -z "$RESETPROP_BIN" ]; then
+    RESETPROP_BIN=$(command -v resetprop 2>/dev/null)
+  fi
+  if [ -z "$RESETPROP_BIN" ]; then
+    for candidate in /system_ext/bin/resetprop /system/bin/resetprop; do
+      if [ -x "$candidate" ]; then
+        RESETPROP_BIN=$candidate
+        break
+      fi
+    done
+  fi
+}
+
+# $1 = property name, $2 = value. Assumes find_resetprop has already run.
+resetprop_set() {
+  if [ "$RESETPROP_MODE" = ksud ] || [ "$RESETPROP_MODE" = apd ]; then
+    "$RESETPROP_BIN" resetprop -n "$1" "$2" >/dev/null 2>&1
+    return 0
+  fi
+  "$RESETPROP_BIN" -n "$1" "$2" >/dev/null 2>&1
+  if [ $? -ne 0 ]; then
+    "$RESETPROP_BIN" "$1" "$2" >/dev/null 2>&1
+  fi
+}
+
+find_getprop() {
+  GETPROP_BIN=/system/bin/getprop
+  [ -x "$GETPROP_BIN" ] || GETPROP_BIN=$(command -v getprop 2>/dev/null)
+}
+
 # Replay a WebUI synchronization before Android framework caches
 # Build.VERSION.SECURITY_PATCH. Restore removes the snapshot and changes all
 # four fields to auto, so it naturally skips this block on the next boot.
@@ -120,55 +168,13 @@ reapply_security_patch_early() (
   esac
   PATCH_DATE=$1
 
-  RESETPROP_MODE=direct
-  RESETPROP_BIN=
-  for candidate in \
-    /data/adb/ksu/bin/resetprop \
-    /data/adb/magisk/resetprop \
-    /data/adb/ap/bin/resetprop
-  do
-    if [ -x "$candidate" ]; then
-      RESETPROP_BIN=$candidate
-      break
-    fi
-  done
-  if [ -z "$RESETPROP_BIN" ] && [ -x /data/adb/ksud ]; then
-    RESETPROP_BIN=/data/adb/ksud
-    RESETPROP_MODE=ksud
-  elif [ -z "$RESETPROP_BIN" ] && [ -x /data/adb/apd ]; then
-    RESETPROP_BIN=/data/adb/apd
-    RESETPROP_MODE=apd
-  fi
-  if [ -z "$RESETPROP_BIN" ]; then
-    RESETPROP_BIN=$(command -v resetprop 2>/dev/null)
-  fi
-  if [ -z "$RESETPROP_BIN" ]; then
-    for candidate in /system_ext/bin/resetprop /system/bin/resetprop; do
-      if [ -x "$candidate" ]; then
-        RESETPROP_BIN=$candidate
-        break
-      fi
-    done
-  fi
+  find_resetprop
   [ -n "$RESETPROP_BIN" ] || return 0
 
-  if [ "$RESETPROP_MODE" = ksud ]; then
-    "$RESETPROP_BIN" resetprop -n ro.vendor.build.security_patch "$PATCH_DATE" \
-      >/dev/null 2>&1
-    "$RESETPROP_BIN" resetprop -n ro.build.version.security_patch "$PATCH_DATE" \
-      >/dev/null 2>&1
-  elif [ "$RESETPROP_MODE" = apd ]; then
-    "$RESETPROP_BIN" resetprop -n ro.vendor.build.security_patch "$PATCH_DATE" \
-      >/dev/null 2>&1
-    "$RESETPROP_BIN" resetprop -n ro.build.version.security_patch "$PATCH_DATE" \
-      >/dev/null 2>&1
-  else
-    "$RESETPROP_BIN" -n ro.vendor.build.security_patch "$PATCH_DATE" >/dev/null 2>&1
-    "$RESETPROP_BIN" -n ro.build.version.security_patch "$PATCH_DATE" >/dev/null 2>&1
-  fi
+  resetprop_set ro.vendor.build.security_patch "$PATCH_DATE"
+  resetprop_set ro.build.version.security_patch "$PATCH_DATE"
 
-  GETPROP_BIN=/system/bin/getprop
-  [ -x "$GETPROP_BIN" ] || GETPROP_BIN=$(command -v getprop 2>/dev/null)
+  find_getprop
   if [ -n "$GETPROP_BIN" ]; then
     CURRENT_VENDOR=$("$GETPROP_BIN" ro.vendor.build.security_patch 2>/dev/null)
     CURRENT_SYSTEM=$("$GETPROP_BIN" ro.build.version.security_patch 2>/dev/null)
@@ -180,3 +186,58 @@ reapply_security_patch_early() (
 )
 
 reapply_security_patch_early || true
+
+# Mirror [trust].vb_hash from config.toml into ro.boot.vbmeta.digest
+reapply_vbmeta_digest_early() (
+  [ -r "$SECURITY_PATCH_CONFIG" ] || return 0
+
+  VB_HASH=$(awk '
+    BEGIN { in_trust = 0; val = "" }
+    /^[[:space:]]*\[[^]]+\][[:space:]]*$/ {
+      in_trust = ($0 ~ /^[[:space:]]*\[trust\][[:space:]]*$/)
+      next
+    }
+    in_trust {
+      line = $0
+      sub(/[[:space:]]*#.*/, "", line)
+      key = line
+      sub(/[[:space:]]*=.*/, "", key)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", key)
+      if (key != "vb_hash") next
+      value = line
+      sub(/^[^=]*=[[:space:]]*/, "", value)
+      if (substr(value, 1, 1) != "\"") next
+      value = substr(value, 2)
+      quote = index(value, "\"")
+      if (quote == 0) next
+      val = substr(value, 1, quote - 1)
+    }
+    END { if (val != "") print val }
+  ' "$SECURITY_PATCH_CONFIG" 2>/dev/null)
+
+  [ -n "$VB_HASH" ] || return 0
+
+  case "$VB_HASH" in
+    *[!0-9a-fA-F]*) return 0 ;;
+  esac
+  [ ${#VB_HASH} -ge 32 ] || return 0
+
+  find_resetprop
+  [ -n "$RESETPROP_BIN" ] || return 0
+
+  find_getprop
+  CURRENT=""
+  [ -n "$GETPROP_BIN" ] && CURRENT=$("$GETPROP_BIN" ro.boot.vbmeta.digest 2>/dev/null)
+  [ "$CURRENT" = "$VB_HASH" ] && return 0
+
+  resetprop_set ro.boot.vbmeta.digest "$VB_HASH"
+
+  [ -n "$GETPROP_BIN" ] || return 0
+  NEWVAL=$("$GETPROP_BIN" ro.boot.vbmeta.digest 2>/dev/null)
+  if [ "$NEWVAL" != "$VB_HASH" ]; then
+    echo "[oh_my_keymint] unable to apply vbmeta.digest before framework startup" >&2
+  fi
+  return 0
+)
+
+reapply_vbmeta_digest_early || true
